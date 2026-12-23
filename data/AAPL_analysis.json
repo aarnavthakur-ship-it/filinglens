@@ -1,0 +1,247 @@
+{
+  "ticker": "AAPL",
+  "accession_number": "0000320193-26-000026",
+  "generated_by": "Claude, written offline from the Item 1A and Item 7 text",
+  "bull": [
+    {
+      "title": "iPhone-led growth",
+      "point": "The largest product line grew strongly, which management attributes to Pro models.",
+      "section": "mda",
+      "quote": "due to higher net sales of Pro models"
+    },
+    {
+      "title": "Rebound in Greater China",
+      "point": "Sales in Greater China rose in 2026, helped partly by a stronger renminbi.",
+      "section": "mda",
+      "quote": "had a favorable year-over-year impact on Greater China net sales"
+    },
+    {
+      "title": "High-margin Services",
+      "point": "Services earns a much higher gross margin percentage than Products (76.2% vs. 39.3%), and it rose in 2026.",
+      "section": "mda",
+      "quote": "Services gross margin percentage increased during 2026 compared to 2025"
+    },
+    {
+      "title": "Financial flexibility",
+      "point": "Management expects cash, operations and debt access to cover needs, including shareholder returns.",
+      "section": "mda",
+      "quote": "will be sufficient to satisfy its cash requirements and capital return program"
+    }
+  ],
+  "bear": [
+    {
+      "title": "Component costs and supply",
+      "point": "Memory and storage pressure is current, not hypothetical, and Apple expects it to intensify.",
+      "section": "risk_factors",
+      "quote": "The Company expects these trends to intensify for memory and storage components."
+    },
+    {
+      "title": "Margin boost may not repeat",
+      "point": "Part of the Products margin gain came from tariff refunds, which may not recur at the same level.",
+      "section": "mda",
+      "quote": "primarily due to product mix and tariff refunds, partially offset by higher costs"
+    },
+    {
+      "title": "AI spending must pay off",
+      "point": "R&D rose much faster than sales, and Apple warns AI may not prove profitable.",
+      "section": "risk_factors",
+      "quote": "usage of artificial intelligence may not enhance the Company’s products or services"
+    },
+    {
+      "title": "Licensing revenue at risk",
+      "point": "Revenue from arrangements such as Google search licensing faces legal and renewal risk.",
+      "section": "risk_factors",
+      "quote": "these licensing arrangements may not be renewed on favorable terms"
+    }
+  ],
+  "qa": [
+    {
+      "question": "What could pressure Apple's margins?",
+      "answer": "Apple says margins will generally face volatility and downward pressure. A current example is rising memory and storage costs, which it expects to intensify. It also names tariffs as a risk to pricing and gross margin.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "gross margins will be subject to volatility and downward pressure."
+        },
+        {
+          "section": "risk_factors",
+          "quote": "The Company expects these trends to intensify for memory and storage components."
+        },
+        {
+          "section": "mda",
+          "quote": "including impacting the Company’s supply chain, the availability of rare earths"
+        }
+      ]
+    },
+    {
+      "question": "What drove revenue growth this year?",
+      "answer": "Net sales rose 15%. Management points to iPhone Pro models, Mac laptops, and Services, led by advertising and cloud services. iPad and Wearables were relatively flat.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "due to higher net sales of Pro models"
+        },
+        {
+          "section": "mda",
+          "quote": "Mac net sales increased during 2026 compared to 2025 due to higher net sales of laptops."
+        },
+        {
+          "section": "mda",
+          "quote": "primarily due to higher net sales from advertising and cloud services"
+        }
+      ]
+    },
+    {
+      "question": "What is Apple's exposure on artificial intelligence?",
+      "answer": "R&D rose 32%, with AI among the reasons. The risks Apple describes include falling behind competitors and not securing enough computing capacity.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "higher infrastructure-related costs, including investments in artificial intelligence"
+        },
+        {
+          "section": "risk_factors",
+          "quote": "Failure to successfully develop, deploy or differentiate artificial intelligence capabilities"
+        },
+        {
+          "section": "risk_factors",
+          "quote": "There are limited third-party providers that can reliably meet such demand"
+        }
+      ]
+    },
+    {
+      "question": "How much does Apple rely on overseas manufacturing?",
+      "answer": "Heavily. Partners primarily in Asia assemble substantially all hardware, and many components come from single sources. Manufacturing purchase obligations were $89.7 billion at year end.",
+      "evidence": [
+        {
+          "section": "risk_factors",
+          "quote": "on partners primarily located in Asia for final assembly of substantially all"
+        },
+        {
+          "section": "risk_factors",
+          "quote": "The Company relies on single-source partners"
+        },
+        {
+          "section": "mda",
+          "quote": "the Company had manufacturing purchase obligations of $89.7 billion"
+        }
+      ]
+    },
+    {
+      "question": "How is Apple using its cash?",
+      "answer": "In 2026 it repurchased $85.8 billion of stock and paid $15.7 billion in dividends and equivalents. It held $136.9 billion in cash and marketable securities at year end, against $78.7 billion of notes.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "During 2026, the Company repurchased $85.8 billion of its common stock"
+        },
+        {
+          "section": "mda",
+          "quote": "which totaled $136.9 billion as of September 26, 2026"
+        },
+        {
+          "section": "mda",
+          "quote": "for an aggregate principal amount of $78.7 billion"
+        }
+      ]
+    }
+  ],
+  "brief": {
+    "drivers": [
+      {
+        "title": "Premium iPhone demand",
+        "point": "iPhone net sales rose 21%, attributed to Pro models.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "due to higher net sales of Pro models"
+          }
+        ]
+      },
+      {
+        "title": "Services",
+        "point": "Services net sales rose 13%, at a 76.2% gross margin.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "primarily due to higher net sales from advertising and cloud services"
+          }
+        ]
+      },
+      {
+        "title": "Geographic breadth",
+        "point": "All five reportable segments grew, led by Greater China at 28%.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "had a favorable year-over-year impact on Greater China net sales"
+          }
+        ]
+      }
+    ],
+    "risks": [
+      {
+        "title": "Component supply and cost",
+        "point": "Shortages and rising prices for chips, memory and storage.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "industry-wide supply-demand imbalances for key components"
+          }
+        ]
+      },
+      {
+        "title": "Regulation and licensing",
+        "point": "Legal outcomes could change search licensing terms and reduce that revenue.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "these licensing arrangements may not be renewed on favorable terms"
+          }
+        ]
+      },
+      {
+        "title": "Trade and geopolitics",
+        "point": "A concentrated supply chain is exposed to tariffs and conflict.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "Global supply chains can be highly concentrated"
+          }
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "title": "How much of the Products margin gain came from tariff refunds?",
+        "point": "Items 1A and 7 do not give the amount, which matters for judging whether the margin will hold.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "primarily due to product mix and tariff refunds"
+          }
+        ]
+      },
+      {
+        "title": "How will you measure the return on AI spending?",
+        "point": "R&D grew 32% against 15% sales growth.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "usage of artificial intelligence may not enhance the Company’s products or services"
+          }
+        ]
+      },
+      {
+        "title": "What is the plan if search licensing terms change?",
+        "point": "Apple says remedies in the Google case could materially affect this revenue.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "could materially adversely affect the Company’s ability to earn revenue"
+          }
+        ]
+      }
+    ]
+  }
+}
