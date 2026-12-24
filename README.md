@@ -2,7 +2,7 @@
 
 **[Open the live app](https://filinglens-zrbdaej3raxcrk5j89n4f3.streamlit.app/)**
 
-A dashboard that turns a company's latest SEC 10-K into an equity research brief. Currently covers Apple.
+A dashboard that turns a company's latest SEC 10-K into an equity research brief. Currently covers Apple and Microsoft.
 
 ## Features
 - Key financials pulled from SEC XBRL data
