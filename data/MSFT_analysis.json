@@ -1,0 +1,257 @@
+{
+  "ticker": "MSFT",
+  "accession_number": "0001193125-26-323660",
+  "generated_by": "Claude, written offline from the Item 1A and Item 7 text",
+  "headline_note": {
+    "title": "Read net income growth with care",
+    "point": "GAAP net income rose 31%, helped by gains on the OpenAI investment. Microsoft's adjusted (non-GAAP) figure, which excludes them, rose 22%.",
+    "evidence": [
+      {
+        "section": "mda",
+        "quote": "were positively impacted by net gains from investments in OpenAI"
+      }
+    ]
+  },
+  "bull": [
+    {
+      "title": "Azure momentum",
+      "point": "Azure and other cloud services revenue grew 41% on demand across the platform.",
+      "section": "mda",
+      "quote": "Azure and other cloud services revenue grew 41% driven by demand"
+    },
+    {
+      "title": "Contracted backlog",
+      "point": "Commercial remaining performance obligation, a leading indicator of future revenue, rose 84% to $678 billion.",
+      "section": "mda",
+      "quote": "Commercial remaining performance obligation increased 84% to $678 billion."
+    },
+    {
+      "title": "Microsoft 365 pricing power",
+      "point": "Commercial cloud revenue per user grew, helped by Copilot and E5.",
+      "section": "mda",
+      "quote": "growth in revenue per user driven by Microsoft 365 Copilot"
+    },
+    {
+      "title": "Cash generation",
+      "point": "Cash from operations rose to $182.9 billion, giving Microsoft room to fund investment.",
+      "section": "mda",
+      "quote": "Cash from operations increased $46.8 billion to $182.9 billion"
+    }
+  ],
+  "bear": [
+    {
+      "title": "AI spending compresses margins",
+      "point": "Microsoft says its cloud and AI investment may lower operating margins.",
+      "section": "mda",
+      "quote": "will continue to increase our operating costs and may decrease our operating margins."
+    },
+    {
+      "title": "Returns are not yet proven",
+      "point": "Spending is running ahead of fully developed revenue streams.",
+      "section": "risk_factors",
+      "quote": "are in advance of fully developed revenue streams"
+    },
+    {
+      "title": "Consumer and gaming weakness",
+      "point": "XBOX revenue fell 7% and More Personal Computing revenue slipped 1%.",
+      "section": "mda",
+      "quote": "XBOX revenue decreased $1.7 billion or 7% driven by declines"
+    },
+    {
+      "title": "Cybersecurity exposure",
+      "point": "Attacks could cost revenue and reputation, and Microsoft describes a past nation-state intrusion.",
+      "section": "risk_factors",
+      "quote": "a nation-state associated threat actor used a password spray attack"
+    }
+  ],
+  "qa": [
+    {
+      "question": "What could pressure Microsoft's margins?",
+      "answer": "AI infrastructure is the main factor. Gross margin percentage already slipped, and Microsoft Cloud gross margin fell to 66%.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "Gross margin percentage decreased slightly driven by continued investments in AI infrastructure"
+        },
+        {
+          "section": "mda",
+          "quote": "Microsoft Cloud gross margin percentage decreased to 66%"
+        },
+        {
+          "section": "mda",
+          "quote": "may decrease our operating margins."
+        }
+      ]
+    },
+    {
+      "question": "What drove revenue growth this year?",
+      "answer": "Revenue rose 18%, driven by Microsoft Cloud, which grew 27% to $214.4 billion. Intelligent Cloud rose 30%.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "Revenue increased $50.1 billion or 18% driven by growth in Microsoft Cloud."
+        },
+        {
+          "section": "mda",
+          "quote": "Microsoft Cloud revenue increased 27% to $214.4 billion."
+        },
+        {
+          "section": "mda",
+          "quote": "Intelligent Cloud revenue increased driven by Azure."
+        }
+      ]
+    },
+    {
+      "question": "What is Microsoft's exposure on artificial intelligence?",
+      "answer": "It is investing heavily ahead of demand. Risks include unused capacity if demand is overestimated, and dependence on partners that also compete with it.",
+      "evidence": [
+        {
+          "section": "risk_factors",
+          "quote": "are in advance of fully developed revenue streams"
+        },
+        {
+          "section": "risk_factors",
+          "quote": "may result in underutilization of infrastructure"
+        },
+        {
+          "section": "risk_factors",
+          "quote": "many of these partners compete with us"
+        }
+      ]
+    },
+    {
+      "question": "What limits Microsoft's ability to add capacity?",
+      "answer": "Datacenters depend on land, power, networking supplies and servers including GPUs. Some components have very few qualified suppliers.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "Our datacenters depend on the availability of permitted and buildable land"
+        },
+        {
+          "section": "mda",
+          "quote": "there are very few qualified suppliers"
+        },
+        {
+          "section": "risk_factors",
+          "quote": "The availability, reliability, and cost of electrical power are critical"
+        }
+      ]
+    },
+    {
+      "question": "How is Microsoft using its cash?",
+      "answer": "In fiscal 2026 it repurchased $16.7 billion of stock under its program and declared $27.0 billion of dividends, while property and equipment spending rose sharply.",
+      "evidence": [
+        {
+          "section": "mda",
+          "quote": "for $16.7 billion and $13.0 billion, respectively"
+        },
+        {
+          "section": "mda",
+          "quote": "declared dividends totaling $27.0 billion"
+        },
+        {
+          "section": "mda",
+          "quote": "a $51.4 billion increase in additions to property and equipment"
+        }
+      ]
+    }
+  ],
+  "brief": {
+    "drivers": [
+      {
+        "title": "Cloud and Azure",
+        "point": "Microsoft Cloud revenue grew 27%, with Azure up 41%.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "Microsoft Cloud revenue increased 27% to $214.4 billion."
+          }
+        ]
+      },
+      {
+        "title": "Microsoft 365",
+        "point": "Commercial cloud revenue grew 17% and seats grew 6%.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "Microsoft 365 Commercial seats grew 6% driven by small and medium businesses"
+          }
+        ]
+      },
+      {
+        "title": "Search advertising",
+        "point": "Revenue excluding traffic acquisition costs rose 12%.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "driven by higher search volume and revenue per search"
+          }
+        ]
+      }
+    ],
+    "risks": [
+      {
+        "title": "Return on AI investment",
+        "point": "Demand or pricing may not justify the capital committed.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "we may not realize the expected returns on our investments"
+          }
+        ]
+      },
+      {
+        "title": "Capacity and supply",
+        "point": "Shortages of power or components could delay datacenter growth.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "could delay infrastructure deployments"
+          }
+        ]
+      },
+      {
+        "title": "Tax dispute",
+        "point": "The IRS is seeking $28.9 billion plus penalties and interest; Microsoft is contesting it.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "the IRS is seeking an additional tax payment of $28.9 billion"
+          }
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "title": "What would make you slow AI capital spending?",
+        "point": "Spending is ahead of revenue, and overbuilding could lead to impairment.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "may lead to impairment of assets on our balance sheet"
+          }
+        ]
+      },
+      {
+        "title": "When do you expect cloud gross margin to stabilize?",
+        "point": "Microsoft Cloud gross margin fell to 66% as AI usage grew.",
+        "evidence": [
+          {
+            "section": "mda",
+            "quote": "Microsoft Cloud gross margin percentage decreased to 66%"
+          }
+        ]
+      },
+      {
+        "title": "How exposed is Azure demand to a few partners?",
+        "point": "Some AI partners are also significant Azure customers and competitors.",
+        "evidence": [
+          {
+            "section": "risk_factors",
+            "quote": "these parties are significant customers of Azure"
+          }
+        ]
+      }
+    ]
+  }
+}

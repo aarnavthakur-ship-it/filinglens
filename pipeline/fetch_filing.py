@@ -8,7 +8,7 @@ from pathlib import Path
 from edgar import Company, set_identity
 
 
-TICKER = "AAPL"
+TICKER = "MSFT"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # XBRL tags we accept for each metric, in order of preference
