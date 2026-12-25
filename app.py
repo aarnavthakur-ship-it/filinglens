@@ -1,11 +1,19 @@
 """BullBearBrief: explore and compare financial data from SEC filings."""
 
 import json
+import os
 import re
+from collections import deque
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
+from time import monotonic
+from urllib.error import HTTPError, URLError
 
 import streamlit as st
+
+from company_search import load_index, search_companies
+from sec_financials import fetch_financials
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 SECTION_NAMES = {"mda": "Item 7, MD&A", "risk_factors": "Item 1A, Risk Factors"}
@@ -106,8 +114,7 @@ def show_header(filing):
     )
 
 
-def show_company(ticker):
-    filing = load(f"{ticker}.json")
+def show_financials(filing):
     show_header(filing)
 
     metrics = filing["metrics"]
@@ -118,6 +125,11 @@ def show_company(ticker):
     cols[2].metric("Operating margin", percent(filing["operating_margin"]), margin_change(metrics))
     cols[3].metric("Net income", billions(metrics["net_income"]["current"]),
                    yoy(metrics["net_income"]["yoy_growth"]))
+
+
+def show_company(ticker):
+    filing = load(f"{ticker}.json")
+    show_financials(filing)
     analysis = load_analysis(ticker, filing)
     if analysis is None:
         st.caption("Financials are available for this company. A written brief is pending.")
@@ -156,6 +168,93 @@ def comparison_value(filing, metric):
     concept, field, scale, unit = COMPARISON_METRICS[metric]
     raw = filing["metrics"][concept][field] if concept else filing[field]
     return raw, scale, unit
+
+
+class SECSearchBusy(Exception):
+    """The shared SEC request budget is temporarily unavailable."""
+
+
+class SECSearchBudget:
+    def __init__(self):
+        self.lock = Lock()
+        self.starts = deque()
+        self.resume_at = 0
+
+    def fetch(self, cik):
+        if not self.lock.acquire(blocking=False):
+            raise SECSearchBusy("Another SEC lookup is running. Try again in a moment.")
+        try:
+            now = monotonic()
+            while self.starts and now - self.starts[0] >= 60:
+                self.starts.popleft()
+            if now < self.resume_at or len(self.starts) >= 12:
+                raise SECSearchBusy("SEC lookup is temporarily paused. Try again shortly.")
+            self.starts.append(now)
+            self.resume_at = now + 2
+            try:
+                return fetch_financials(cik, os.environ.get("EDGAR_IDENTITY"))
+            except HTTPError as exc:
+                if exc.code in (403, 429, 503):
+                    self.resume_at = monotonic() + 60
+                raise
+        finally:
+            self.lock.release()
+
+
+@st.cache_resource
+def sec_search_budget():
+    return SECSearchBudget()
+
+
+@st.cache_data(ttl=24 * 60 * 60, max_entries=256, show_spinner=False)
+def cached_sec_financials(cik):
+    return sec_search_budget().fetch(cik)
+
+
+def show_search(tickers):
+    try:
+        directory = load_index()
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        st.warning("The SEC company directory is temporarily unavailable.")
+        return
+
+    query = st.text_input("Company name or ticker", placeholder="e.g. AMD or Advanced Micro Devices",
+                          max_chars=100)
+    if not query.strip():
+        return
+    matches = search_companies(query, directory)
+    if not matches:
+        st.info("No matches in the SEC company directory.")
+        return
+
+    ticker, _, cik = st.selectbox(
+        "Select a company", matches, format_func=lambda match: f"{match[0]} · {match[1]}",
+    )
+    featured = ticker if ticker in tickers else next(
+        (symbol for symbol, _, filer in directory if filer == cik and symbol in tickers), None
+    )
+    if featured:
+        show_company(featured)
+        return
+
+    if st.button("Get financials", type="primary"):
+        st.session_state.pop("sec_search_result", None)
+        if not os.environ.get("EDGAR_IDENTITY", "").strip():
+            st.warning("Live SEC lookup is temporarily unavailable.")
+            return
+        try:
+            with st.spinner("Loading annual financials…"):
+                filing = cached_sec_financials(cik)
+        except (SECSearchBusy, ValueError) as exc:
+            st.info(str(exc))
+        except (URLError, TimeoutError, OSError, KeyError, TypeError):
+            st.warning("The SEC lookup could not finish. Try again shortly.")
+        else:
+            st.session_state["sec_search_result"] = filing
+
+    filing = st.session_state.get("sec_search_result")
+    if filing and filing["cik"] == cik:
+        show_financials(filing)
 
 
 def show_comparison(tickers):
@@ -216,18 +315,18 @@ st.title("BullBearBrief")
 st.caption("Explore and compare company financials from SEC 10-K filings.")
 
 tickers = available_tickers()
-if not tickers:
-    st.info("No filings yet. Add a file such as AAPL.json to the data folder.")
-    st.stop()
-
-view = "One company"
+views = ["One company"] if tickers else []
 if len(tickers) > 1:
-    view = st.radio("View", ["One company", "Compare two"], horizontal=True)
+    views.append("Compare two")
+views.append("Company search")
+view = st.radio("View", views, horizontal=True)
 
 if view == "One company":
     show_company(st.selectbox("Company", tickers, index=tickers.index("AAPL") if "AAPL" in tickers else 0))
-else:
+elif view == "Compare two":
     show_comparison(tickers)
+else:
+    show_search(tickers)
 
 st.caption(
     "Figures come from SEC XBRL data. The written analysis is by Claude, from Items 1A and 7. "
