@@ -18,7 +18,7 @@ import altair as alt
 import streamlit as st
 
 from company_search import load_index, search_companies
-from sec_financials import METRIC_TAGS, fetch_financials, metric_values, sec_json
+from sec_financials import METRIC_TAGS, extract_financials, fetch_financials, latest_annual, metric_values, sec_json
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 SECTION_NAMES = {"mda": "Item 7, MD&A", "risk_factors": "Item 1A, Risk Factors"}
@@ -43,40 +43,49 @@ KNOWN_NAMES = {
     "MSFT": "Microsoft",
     "NVDA": "NVIDIA",
 }
-HEADER = """
+SITE_HEADER_STYLE = """
 <style>
-[data-testid="stMainBlockContainer"] { padding-top: 4.25rem; }
-.bbb-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .25rem 1.15rem;
-    padding: .75rem clamp(.9rem, 2.5vw, 1.35rem);
-    border-radius: .75rem;
-    border: 1px solid #303b3b;
-    background: linear-gradient(115deg, #101417, #132422);
-    color: #f1fcfa;
+[data-testid="stMainBlockContainer"]:has(.st-key-site_masthead) { padding-top: 4.05rem; }
+.bbb-brand {
+    display: flex; align-items: center; gap: .55rem;
+    color: var(--text-color, #f1fcfa); font-weight: 740; letter-spacing: -.025em;
+    font-size: 1.06rem; white-space: nowrap;
 }
-.bbb-header h1 {
-    color: inherit;
-    margin: 0;
-    padding: 0;
-    font-size: clamp(1.4rem, 3vw, 1.85rem);
-    letter-spacing: -.04em;
-    line-height: 1.2;
+.bbb-brand-nebula {
+    position: relative; display: inline-block; width: 2rem; height: 2rem; flex: none;
+    border-radius: 50%; overflow: hidden;
+    background:
+        radial-gradient(circle at 67% 28%, #eefcf9 0 1px, transparent 2px),
+        radial-gradient(circle at 30% 72%, #e2f3ef 0 1px, transparent 2px),
+        radial-gradient(ellipse at 65% 57%, #5cae9a66, transparent 65%),
+        #111a1c;
+    box-shadow: inset 0 0 0 1px #57736e;
 }
-.bbb-header p {
-    color: #d9efec;
-    margin: 0;
-    font-size: .9rem;
-    line-height: 1.4;
+.bbb-brand-nebula::after {
+    content: ""; position: absolute; inset: .65rem -.22rem;
+    border: 1px solid #a3dfd185; border-radius: 50%;
+    transform: rotate(-29deg); box-shadow: 0 0 .35rem #85cfbf80;
 }
+.st-key-center_navigation a { white-space: nowrap; }
 </style>
-<header class="bbb-header">
-  <h1>BullBearBrief</h1>
-  <p>Find and compare SEC annual financials.</p>
-</header>
 """
+SITE_BRAND = """
+<div class="bbb-brand"><span class="bbb-brand-nebula" aria-hidden="true"></span><span>BullBearBrief</span></div>
+"""
+
+
+def show_site_masthead(pages):
+    st.html(SITE_HEADER_STYLE)
+    with st.container(key="site_masthead"):
+        brand, nav, _ = st.columns((1, 3, 1), gap="small", vertical_alignment="center")
+        with brand:
+            st.html(SITE_BRAND)
+        with nav:
+            with st.container(key="center_navigation", horizontal=True, horizontal_alignment="center", gap="small"):
+                for destination in pages:
+                    st.page_link(destination, label=destination.title, icon=destination.icon)
+
+
 LANDING_STYLE = """
 <style>
 [data-testid="stMainBlockContainer"] { padding-top: 3.25rem; }
@@ -590,27 +599,112 @@ def show_header(filing):
     st.link_button("Open annual report on SEC.gov", filing["source_url"])
 
 
+METRIC_CARDS_HTML = '<div class="metric-cards" aria-label="Annual financial metrics"></div>'
+METRIC_CARDS_CSS = """
+.metric-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .65rem; }
+.metric-card {
+    box-sizing: border-box; min-width: 0; padding: .78rem .85rem;
+    border: 1px solid var(--st-border-color, #3a4848); border-radius: .65rem;
+    background: var(--st-secondary-background-color, #171c20); color: var(--st-text-color, #f1fafb);
+}
+.metric-card p { margin: 0; font-size: .86rem; }
+.metric-card strong { display: block; font-size: clamp(1.25rem, 2.15vw, 2rem); font-variant-numeric: tabular-nums; }
+.metric-card small { display: block; margin-top: .25rem; opacity: .8; }
+.metric-card .delta-positive { color: var(--st-green-text-color, #82e5a9); opacity: 1; }
+.metric-card .delta-negative { color: var(--st-red-text-color, #ffa5a5); opacity: 1; }
+.metric-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+"""
+METRIC_CARDS_JS = r"""
+export default function ({ parentElement, data }) {
+    const panel = parentElement.querySelector(".metric-cards");
+    const animate = panel.dataset.signature !== data.signature &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panel.dataset.signature = data.signature;
+    panel.replaceChildren();
+    const money = new Intl.NumberFormat("en-US", {
+        style: "currency", currency: "USD", minimumFractionDigits: 1, maximumFractionDigits: 1,
+    });
+    const ratio = new Intl.NumberFormat("en-US", {
+        style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1,
+    });
+    const display = (value, isRatio) => isRatio ? ratio.format(value) : money.format(value / 1e9) + "B";
+    const append = (parent, tag, text, className = "") => {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        element.className = className;
+        parent.appendChild(element);
+        return element;
+    };
+    const counters = [];
+    for (const metric of data.metrics) {
+        const card = append(panel, "div", "", "metric-card");
+        append(card, "p", metric.label).title = metric.help;
+        append(card, "span", metric.final, "metric-sr");
+        const moving = animate && Number.isFinite(metric.value);
+        const value = append(card, "strong", moving ? display(0, metric.ratio) : metric.final);
+        value.setAttribute("aria-hidden", "true");
+        if (metric.delta) {
+            const change = Number.parseFloat(metric.delta);
+            const color = change > 0 ? "delta-positive" : change < 0 ? "delta-negative" : "";
+            append(card, "small", metric.delta, color);
+        }
+        if (moving) counters.push({metric, value});
+    }
+    let frame = 0;
+    let start;
+    function step(time) {
+        if (start === undefined) start = time;
+        const progress = Math.min(1, (time - start) / 740);
+        const eased = 1 - (1 - progress) ** 3;
+        for (const {metric, value} of counters) {
+            value.textContent = progress === 1 ? metric.final : display(metric.value * eased, metric.ratio);
+        }
+        if (progress < 1) frame = requestAnimationFrame(step);
+    }
+    if (counters.length) frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+}
+"""
+
+
+@st.cache_resource
+def metric_cards_component():
+    return st.components.v2.component(
+        "bullbearbrief_animated_metrics",
+        html=METRIC_CARDS_HTML, css=METRIC_CARDS_CSS, js=METRIC_CARDS_JS,
+    )
+
+
 def show_financials(filing):
     show_header(filing)
-
     metrics = filing["metrics"]
-    cols = st.columns(4)
-    cols[0].metric("Revenue", billions(metrics["revenue"]["current"]),
-                   yoy(metrics["revenue"]["yoy_growth"]), border=True,
-                   help="Total reported sales during the fiscal year.")
-    cols[1].metric("Operating income", billions(metrics["operating_income"]["current"]),
-                   yoy(metrics["operating_income"]["yoy_growth"]), border=True,
-                   help="Profit from operations before interest and taxes.")
-    cols[2].metric("Operating margin", percent(filing["operating_margin"]), margin_change(metrics),
-                   border=True, help="Operating income as a percentage of revenue.")
-    cols[3].metric("Net income", billions(metrics["net_income"]["current"]),
-                   yoy(metrics["net_income"]["yoy_growth"]), border=True,
-                   help="Profit after expenses, interest, and taxes.")
+    cards = (
+        ("Revenue", metrics["revenue"]["current"], yoy(metrics["revenue"]["yoy_growth"]),
+         "Total reported sales during the fiscal year.", False),
+        ("Operating income", metrics["operating_income"]["current"], yoy(metrics["operating_income"]["yoy_growth"]),
+         "Profit from operations before interest and taxes.", False),
+        ("Operating margin", filing["operating_margin"], margin_change(metrics),
+         "Operating income as a percentage of revenue.", True),
+        ("Net income", metrics["net_income"]["current"], yoy(metrics["net_income"]["yoy_growth"]),
+         "Profit after expenses, interest, and taxes.", False),
+    )
+    metric_cards_component()(
+        data={
+            "signature": f"{filing['company']}:{filing['accession_number']}",
+            "metrics": [
+                {"label": label, "value": value, "delta": delta, "help": help_text, "ratio": is_ratio,
+                 "final": percent(value) if is_ratio else billions(value)}
+                for label, value, delta, help_text, is_ratio in cards
+            ],
+        },
+        key="company_animated_metrics",
+    )
 
 
-def show_company(ticker):
-    filing = load(f"{ticker}.json")
-    show_financials(filing)
+def show_company(ticker, filing=None):
+    if filing is None:
+        filing = load(f"{ticker}.json")
+        show_financials(filing)
     analysis = load_analysis(ticker, filing)
     if analysis is None:
         st.caption("Written briefs are available for Apple and Microsoft.")
@@ -695,9 +789,22 @@ def sec_search_budget():
     return SECSearchBudget()
 
 
+def fetch_company_snapshot(cik, identity):
+    if not re.fullmatch(r"[0-9]{10}", cik) or not int(cik):
+        raise ValueError("This company does not have a valid SEC identifier.")
+    if not identity or not identity.strip():
+        raise ValueError("Live SEC lookup is temporarily unavailable.")
+    submissions = sec_json(f"/submissions/CIK{cik}.json", identity)
+    filing = latest_annual(submissions)
+    company_facts = sec_json(f"/api/xbrl/companyfacts/CIK{cik}.json", identity)
+    snapshot = extract_financials(cik, submissions, company_facts, filing)
+    snapshot["industry"] = submissions.get("sicDescription")
+    return snapshot
+
+
 @st.cache_data(ttl=24 * 60 * 60, max_entries=256, show_spinner=False)
 def cached_sec_financials(cik, _allow_wait=False):
-    return sec_search_budget().fetch(cik, allow_wait=_allow_wait)
+    return sec_search_budget().fetch(cik, allow_wait=_allow_wait, operation=fetch_company_snapshot)
 
 
 def featured_ticker(ticker, cik, directory, tickers):
@@ -828,25 +935,19 @@ def load_trend_history(cik):
 
 
 def show_trends(cik):
-    with st.expander("Five-year trends"):
-        if st.button("Load annual history", key=f"load_trend_{cik}"):
-            st.session_state.pop("sec_trend_result", None)
-            try:
-                with st.spinner("Loading annual filings…"):
-                    history, origin = load_trend_history(cik)
-            except (SECSearchBusy, ValueError) as exc:
-                st.info(str(exc))
-            except sqlite3.Error:
-                st.warning("The saved SEC database could not be read. Check data/trends_all.sqlite.")
-            except (OSError, KeyError, TypeError):
-                st.warning("The annual history lookup could not finish. Try again shortly.")
-            else:
-                st.session_state["sec_trend_result"] = (cik, history, origin)
-
-        saved = st.session_state.get("sec_trend_result")
-        if not saved or saved[0] != cik:
+    with st.expander("Five-year trends", expanded=True):
+        try:
+            with st.spinner("Loading annual history…"):
+                history, origin = load_trend_history(cik)
+        except (SECSearchBusy, ValueError) as exc:
+            st.info(str(exc))
             return
-        _, history, origin = saved
+        except sqlite3.Error:
+            st.warning("The saved SEC database could not be read. Check data/trends_all.sqlite.")
+            return
+        except (OSError, KeyError, TypeError):
+            st.warning("The annual history lookup could not finish. Try again shortly.")
+            return
         st.caption(f"Data source · {origin}")
         if len(history) < 5:
             st.caption(f"{len(history)} annual filing periods are available for this company.")
@@ -867,6 +968,189 @@ def show_trends(cik):
         st.caption("Values come from each year’s original 10-K. N/A indicates a missing or ambiguous value.")
 
 
+COMPANY_PROFILES = {
+    "AAPL": "Apple designs and sells consumer technology, including the iPhone, Mac, and iPad. It also offers services such as the App Store and iCloud.",
+    "MSFT": "Microsoft develops software and runs cloud computing services. Its businesses include Azure, Microsoft 365, Windows, and gaming.",
+    "NVDA": "NVIDIA designs graphics processors and accelerated computing systems. Its products are used in AI data centers, gaming, and professional visualization.",
+    "GOOGL": "Alphabet is the parent company of Google. Its businesses include search and advertising, YouTube, and Google Cloud.",
+    "COST": "Costco operates membership warehouses. It sells groceries and other merchandise in bulk and earns revenue from membership fees.",
+}
+
+
+def show_company_profile(ticker, name, filing, featured):
+    with st.container(border=True):
+        st.subheader("About the company")
+        description = COMPANY_PROFILES.get(featured)
+        industry = (filing or {}).get("industry")
+        if description:
+            st.write(description)
+        elif industry:
+            st.write(f"The SEC lists {name} ({ticker}) in the {industry} industry.")
+        else:
+            st.write(f"{name} is listed in the SEC company directory under {ticker}.")
+
+
+AUTOCOMPLETE_HTML = """
+<div class="lookup">
+  <label for="company-lookup">Company name or ticker</label>
+  <input id="company-lookup" role="combobox" aria-autocomplete="list"
+         aria-expanded="false" aria-controls="company-options" autocomplete="off"
+         spellcheck="false" maxlength="100" placeholder="e.g. Apple or AMD">
+  <ul id="company-options" role="listbox" aria-label="Matching companies" hidden></ul>
+  <p class="lookup-status" role="status"></p>
+</div>
+"""
+
+AUTOCOMPLETE_CSS = """
+.lookup { width: 100%; max-width: 48rem; color: var(--st-text-color, #f1fafb); }
+.lookup label { display: block; margin-bottom: .35rem; font-size: .9rem; }
+.lookup input {
+    box-sizing: border-box; width: 100%; padding: .7rem .85rem;
+    border: 1px solid var(--st-border-color, #445451); border-radius: .65rem;
+    background: var(--st-secondary-background-color, #171c20);
+    color: inherit; font: inherit;
+}
+.lookup input:focus-visible { outline: 2px solid #73ceba; outline-offset: 2px; }
+.lookup ul {
+    list-style: none; padding: .3rem; margin: .35rem 0 0; border: 1px solid #465b57;
+    border-radius: .65rem; background: var(--st-secondary-background-color, #171c20);
+    box-shadow: 0 .5rem 1.5rem #0005; max-height: 18rem; overflow: auto;
+}
+.lookup li { padding: .48rem .65rem; cursor: pointer; border-radius: .38rem; }
+.lookup li[aria-selected="true"], .lookup li:hover { background: #22483f; color: #eefdf8; }
+.lookup li strong { display: inline-block; min-width: 4.5rem; }
+.lookup-status { margin: .4rem 0 0; font-size: .85rem; }
+.lookup-status:empty { display: none; }
+"""
+
+AUTOCOMPLETE_JS = r"""
+export default function ({ parentElement, data, setStateValue }) {
+    const input = parentElement.querySelector("input");
+    const list = parentElement.querySelector("ul");
+    const status = parentElement.querySelector(".lookup-status");
+    const normalize = value => (value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ");
+    const directory = data.directory.map(([ticker, name]) => ({
+        ticker, name, symbol: normalize(ticker), title: normalize(name),
+    }));
+    const selected = directory.find(company => company.ticker === data.selected);
+    let matches = [];
+    let active = -1;
+    if (selected && input.dataset.confirmed !== selected.ticker) {
+        input.value = selected.ticker + " · " + selected.name;
+        input.dataset.confirmed = selected.ticker;
+    }
+
+    function close() {
+        list.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+        status.textContent = "";
+    }
+    function select(company) {
+        input.value = company.ticker + " · " + company.name;
+        input.dataset.confirmed = company.ticker;
+        close();
+        setStateValue("choice", company.ticker);
+    }
+    function highlight(index, scroll = false) {
+        active = index;
+        Array.from(list.children).forEach((item, i) => item.setAttribute("aria-selected", i === index));
+        if (index < 0) {
+            input.removeAttribute("aria-activedescendant");
+            return;
+        }
+        input.setAttribute("aria-activedescendant", list.children[index].id);
+        if (scroll) list.children[index].scrollIntoView({block: "nearest"});
+    }
+    function update() {
+        const query = normalize(input.value);
+        if (!query) {
+            matches = [];
+            close();
+            return;
+        }
+        const buckets = [[], [], [], [], []];
+        for (const company of directory) {
+            const {symbol, title} = company;
+            if (symbol === query) buckets[0].push(company);
+            else if (title === query || title.startsWith(query + " ")) buckets[1].push(company);
+            else if (symbol.startsWith(query)) buckets[2].push(company);
+            else if (title.startsWith(query)) buckets[3].push(company);
+            else if (query.length > 1 && title.includes(query)) buckets[4].push(company);
+        }
+        matches = buckets.flat().slice(0, 8);
+        list.replaceChildren();
+        for (const [index, company] of matches.entries()) {
+            const item = document.createElement("li");
+            item.id = "company-option-" + index;
+            item.setAttribute("role", "option");
+            const symbol = document.createElement("strong");
+            symbol.textContent = company.ticker;
+            item.appendChild(symbol);
+            item.appendChild(document.createTextNode(company.name));
+            item.addEventListener("pointerdown", event => event.preventDefault());
+            item.addEventListener("click", () => select(company));
+            list.appendChild(item);
+        }
+        list.hidden = !matches.length;
+        input.setAttribute("aria-expanded", Boolean(matches.length));
+        highlight(-1);
+        status.textContent = matches.length ? "" : "No matching company.";
+    }
+    function keyboard(event) {
+        if (event.key === "Escape") {
+            close();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            if (list.hidden) update();
+            if (!matches.length) return;
+            event.preventDefault();
+            const next = event.key === "ArrowDown" ? Math.min(active + 1, matches.length - 1) :
+                (active < 0 ? matches.length - 1 : Math.max(active - 1, 0));
+            highlight(next, true);
+        } else if (event.key === "Enter" && active >= 0 && !list.hidden) {
+            event.preventDefault();
+            select(matches[active]);
+        } else if (event.key === "Enter" && !list.hidden && matches[0]?.symbol === normalize(input.value)) {
+            event.preventDefault();
+            select(matches[0]);
+        }
+    }
+    input.addEventListener("input", update);
+    input.addEventListener("keydown", keyboard);
+    input.addEventListener("blur", close);
+    return () => {
+        input.removeEventListener("input", update);
+        input.removeEventListener("keydown", keyboard);
+        input.removeEventListener("blur", close);
+    };
+}
+"""
+
+
+@st.cache_resource
+def company_autocomplete():
+    return st.components.v2.component(
+        "bullbearbrief_company_autocomplete",
+        html=AUTOCOMPLETE_HTML, css=AUTOCOMPLETE_CSS, js=AUTOCOMPLETE_JS,
+    )
+
+
+def select_search_company(directory):
+    component_key = "company_autocomplete"
+    state = st.session_state.get(component_key)
+    previous = getattr(state, "choice", None) or st.session_state.get("company_search_selection")
+    result = company_autocomplete()(
+        data={"directory": [(ticker, name) for ticker, name, _ in directory], "selected": previous},
+        default={"choice": previous},
+        key=component_key, on_choice_change=lambda: None,
+    )
+    ticker = result.choice or previous
+    match = next((entry for entry in directory if entry[0] == ticker), None)
+    if match:
+        st.session_state["company_search_selection"] = match[0]
+    return match
+
+
 def show_search():
     tickers = available_tickers()
     try:
@@ -875,63 +1159,35 @@ def show_search():
         st.warning("The SEC company directory is temporarily unavailable.")
         return
 
-    query = st.text_input(
-        "Company name or ticker",
-        value=st.session_state.get("last_search_query", ""),
-        placeholder="e.g. Apple or AMD",
-        max_chars=100,
-        key="search_query_input",
-    )
-    previous_query = st.session_state.get("last_search_query")
-    st.session_state["last_search_query"] = query
-    if query != previous_query:
-        st.session_state.pop("last_search_match", None)
-    if not query.strip():
-        st.caption("Enter a company name or stock ticker and press Enter to find its annual financials.")
+    match = select_search_company(directory)
+    if match is None:
         return
-    matches = search_companies(query, directory)
-    if not matches:
-        st.info("No matches in the SEC company directory.")
-        return
-
-    if len(matches) == 1:
-        match = matches[0]
-    else:
-        previous_match = st.session_state.get("last_search_match")
-        index = matches.index(previous_match) if previous_match in matches else 0
-        match = st.selectbox(
-            "Matching companies", matches, index=index,
-            format_func=lambda result: f"{result[0]} · {result[1]}",
-        )
-    st.session_state["last_search_match"] = match
     ticker, company, cik = match
     featured = featured_ticker(ticker, cik, directory, tickers)
-    if featured:
-        show_trends(cik)
-        show_company(featured)
-        return
 
-    if len(matches) == 1 and st.session_state.get("sec_search_result", {}).get("cik") != cik:
-        st.caption(f"{company} · {ticker}")
-    if st.button("Get financials", type="primary"):
-        st.session_state.pop("sec_search_result", None)
-        if not os.environ.get("EDGAR_IDENTITY", "").strip():
-            st.warning("Live SEC lookup is temporarily unavailable.")
-            return
-        try:
-            with st.spinner("Loading annual financials…"):
-                filing = cached_sec_financials(cik)
-        except (SECSearchBusy, ValueError) as exc:
-            st.info(str(exc))
-        except (URLError, TimeoutError, OSError, KeyError, TypeError):
-            st.warning("The SEC lookup could not finish. Try again shortly.")
+    filing = None
+    error = None
+    try:
+        with st.spinner("Loading annual financials…"):
+            filing = load(f"{featured}.json") if featured else cached_sec_financials(cik, _allow_wait=True)
+    except (SECSearchBusy, ValueError) as exc:
+        error = str(exc)
+    except (OSError, KeyError, TypeError):
+        error = "The SEC lookup could not finish. Try again shortly."
+
+    metrics, profile = st.columns((3, 2), gap="medium")
+    with metrics:
+        if filing:
+            show_financials(filing)
         else:
-            st.session_state["sec_search_result"] = filing
+            st.subheader(f"{company} · {ticker}")
+            st.info(error)
+    with profile:
+        show_company_profile(ticker, company, filing, featured)
 
-    filing = st.session_state.get("sec_search_result")
-    if filing and filing["cik"] == cik:
-        show_financials(filing)
     show_trends(cik)
+    if featured and filing:
+        show_company(featured, filing)
 
 
 def comparison_picker(slot, directory, default):
@@ -965,7 +1221,13 @@ def comparison_picker(slot, directory, default):
 
 MOTION_CHART_HTML = """
 <section class="comparison" aria-label="Interactive financial comparison">
-  <div class="metric-list" role="group" aria-label="Chart metric"></div>
+  <div class="comparison-top">
+    <div class="metric-list" role="group" aria-label="Chart metric"></div>
+    <details class="comparison-settings">
+      <summary aria-label="Chart color settings" title="Chart color settings">⚙</summary>
+      <div class="color-menu"></div>
+    </details>
+  </div>
   <div class="chart-heading">
     <h3></h3>
     <span class="unit"></span>
@@ -973,6 +1235,10 @@ MOTION_CHART_HTML = """
   <div class="company-rows" role="group" aria-label="Select a company to highlight"></div>
   <div class="chart-axis" aria-hidden="true"></div>
   <p class="chart-summary" aria-live="polite"></p>
+  <section class="comparison-analysis" aria-live="polite" hidden>
+    <h4>What this comparison shows</h4>
+    <ul></ul>
+  </section>
 </section>
 """
 
@@ -993,6 +1259,26 @@ MOTION_CHART_CSS = """
     gap: .5rem;
 }
 .metric-list { flex-wrap: wrap; }
+.comparison-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .65rem; }
+.comparison-settings { position: relative; flex: none; z-index: 2; }
+.comparison-settings summary {
+    display: grid; place-items: center; width: 2.55rem; height: 2.55rem;
+    cursor: pointer; list-style: none; border-radius: .65rem;
+    background: #1c2828; border: 1px solid var(--border); font-size: 1.35rem;
+}
+.comparison-settings summary::-webkit-details-marker { display: none; }
+.comparison-settings summary:focus-visible { outline: 2px solid #86ebd7; }
+.color-menu {
+    position: absolute; top: calc(100% + .35rem); right: 0;
+    min-width: 9rem; display: grid; gap: .45rem; padding: .75rem;
+    background: #172321; border: 1px solid var(--border); border-radius: .65rem;
+}
+.color-menu label { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
+.color-menu input { width: 2.5rem; height: 1.8rem; padding: 0; border: 0; cursor: pointer; }
+.comparison-analysis { border-top: 1px solid var(--border); margin-top: .9rem; padding-top: .65rem; }
+.comparison-analysis h4 { color: inherit; margin: 0; padding: 0; }
+.comparison-analysis ul { color: var(--muted); padding-left: 1.25rem; margin: .55rem 0 0; }
+.comparison-analysis li + li { margin-top: .42rem; }
 .comparison button {
     font: inherit;
     color: inherit;
@@ -1063,6 +1349,9 @@ export default function ({ data, parentElement }) {
     const summary = panel.querySelector(".chart-summary");
     const metricTitle = panel.querySelector("h3");
     const unit = panel.querySelector(".unit");
+    const colorMenu = panel.querySelector(".color-menu");
+    const analysis = panel.querySelector(".comparison-analysis");
+    const analysisList = analysis.querySelector("ul");
     const names = Object.keys(data.metrics);
     const signature = data.companies.map(company => company.ticker).join("|");
     const sameCompanies = signature === panel.dataset.companies;
@@ -1071,6 +1360,13 @@ export default function ({ data, parentElement }) {
     panel.dataset.companies = signature;
 
     const colors = ["#70ded0", "#92b7ff", "#f3be79", "#dda9f2"];
+    const storageKey = "bullbearbrief-company-colors";
+    let customColors = {};
+    try {
+        customColors = JSON.parse(sessionStorage.getItem(storageKey)) || {};
+    } catch {
+        // Chart colors still work for the current view if storage is unavailable.
+    }
     const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
     const dollars = new Intl.NumberFormat("en-US", {
         style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2
@@ -1096,6 +1392,7 @@ export default function ({ data, parentElement }) {
 
     metricList.replaceChildren();
     rowGroup.replaceChildren();
+    colorMenu.replaceChildren();
     const controls = names.map(name => {
         const button = add(metricList, "button", "metric", name);
         button.type = "button";
@@ -1108,7 +1405,23 @@ export default function ({ data, parentElement }) {
     const rows = data.companies.map((company, index) => {
         const button = add(rowGroup, "button", "company-row");
         button.type = "button";
-        button.style.setProperty("--bar-color", colors[index]);
+        const customColor = customColors[company.ticker];
+        const color = /^#[0-9a-f]{6}$/i.test(customColor) ? customColor : colors[index];
+        button.style.setProperty("--bar-color", color);
+        const colorLabel = add(colorMenu, "label", "", company.ticker);
+        const picker = add(colorLabel, "input", "");
+        picker.type = "color";
+        picker.value = color;
+        picker.setAttribute("aria-label", company.ticker + " chart color");
+        picker.addEventListener("input", () => {
+            button.style.setProperty("--bar-color", picker.value);
+            customColors = { ...customColors, [company.ticker]: picker.value };
+            try {
+                sessionStorage.setItem(storageKey, JSON.stringify(customColors));
+            } catch {
+                // Keep the selected color on the current chart.
+            }
+        });
         const header = add(button, "span", "company-heading");
         const details = add(header, "span", "company-details");
         add(details, "strong", "company-name", company.label);
@@ -1124,6 +1437,69 @@ export default function ({ data, parentElement }) {
         });
         return { company, button, bar, zero, value };
     });
+
+    const interpretation = {
+        "Revenue": [
+            "Higher sales indicate greater scale for the period. Operating margin shows how much of those sales became operating profit.",
+            "For the next filing, watch whether sales growth holds and whether margins improve alongside it.",
+        ],
+        "Revenue growth": [
+            "Faster growth shows stronger recent sales momentum. A small prior-year base or a one-time boost can make growth look unusually high.",
+            "For the next filing, see whether growth persists and whether it translates into higher operating income.",
+        ],
+        "Operating income": [
+            "Higher operating income means more profit from operations in dollar terms. Compare operating margins to see how efficiently each company earned it.",
+            "For the next filing, check whether operating income rises alongside sales and whether the cost changes in management’s discussion look repeatable.",
+        ],
+        "Operating margin": [
+            "A higher margin means more operating profit per dollar of sales. Business mix and accounting differences can affect the comparison.",
+            "For the next filing, watch whether margin holds as sales change. Management’s discussion can help explain cost or pricing changes.",
+        ],
+        "Net income": [
+            "Higher net income means higher reported bottom-line profit. Taxes, financing costs, and one-time gains can affect the gap.",
+            "To assess whether the difference may persist, look at operating income and check the filing for unusual gains or losses.",
+        ],
+        "Net income growth": [
+            "Faster net income growth shows a stronger reported earnings change. Prior-year earnings and unusual gains or losses can skew the rates.",
+            "To assess whether the growth may persist, check whether revenue and operating income also improved.",
+        ],
+    };
+
+    function renderAnalysis(kind) {
+        analysis.hidden = rows.length < 2;
+        analysisList.replaceChildren();
+        if (analysis.hidden) return;
+
+        const ranked = rows.map(({company}) => ({
+            company, value: company.values[active],
+        })).filter(item => Number.isFinite(item.value)).sort((a, b) => b.value - a.value);
+        if (ranked.length < 2) {
+            add(analysisList, "li", "", "At least two reported values are needed to compare this metric.");
+            return;
+        }
+
+        const leader = ranked[0];
+        const runnerUp = ranked[1];
+        const tied = ranked.filter(item => item.value === leader.value);
+        const absent = rows.filter(row => !Number.isFinite(row.company.values[active]));
+        const reports = ranked.map(item => item.company.ticker + " " + format(item.value, kind)).join(" · ");
+        let lead;
+        if (tied.length > 1) {
+            lead = tied.map(item => item.company.ticker).join(", ") +
+                   " tie at " + format(leader.value, kind) + ".";
+        } else {
+            lead = leader.company.ticker + " leads " + runnerUp.company.ticker + " on " +
+                   active.toLowerCase() + " by " + format(leader.value - runnerUp.value, kind, true) + ".";
+        }
+        const missing = absent.length ? " Unavailable: " + absent.map(row => row.company.ticker).join(", ") + "." : "";
+        const dates = new Set(ranked.map(item => item.company.period)).size > 1
+            ? " Check the fiscal year-end dates above when comparing periods."
+            : "";
+        const [meaning, next] = interpretation[active];
+        add(analysisList, "li", "", lead + " " + reports + "." + missing);
+        add(analysisList, "li", "", meaning + dates);
+        add(analysisList, "li", "", next);
+    }
 
     function render() {
         panel.dataset.metric = active;
@@ -1172,6 +1548,7 @@ export default function ({ data, parentElement }) {
         } else {
             summary.textContent = "Select a company row to highlight it.";
         }
+        renderAnalysis(kind);
     }
 
     render();
@@ -1201,7 +1578,30 @@ def comparison_chart(filings):
         }
         for ticker, filing in filings.items()
     ]
-    animated_chart_component()(data={"metrics": metrics, "companies": companies}, key="comparison_chart")
+    animated_chart_component()(
+        data={"metrics": metrics, "companies": companies},
+        key="comparison_chart",
+    )
+
+
+def add_comparison_slot():
+    count = st.session_state.get("comparison_slots", 2)
+    st.session_state["comparison_slots"] = min(count + 1, 4)
+
+
+def remove_comparison_slot(slot):
+    state = st.session_state
+    slots = state.get("comparison_slots", 2)
+    if slot not in (3, 4) or slot > slots:
+        return
+    fourth = state.get("comparison_choice_4")
+    fourth_query = fourth[0] if fourth else state.get("compare_query_4", "")
+    for removed in range(slot, slots + 1):
+        for field in ("compare_input_", "compare_query_", "compare_match_", "comparison_choice_"):
+            state.pop(f"{field}{removed}", None)
+    if slot == 3 and slots == 4:
+        state["compare_query_3"] = fourth_query
+    state["comparison_slots"] = slots - 1
 
 
 def show_comparison():
@@ -1222,14 +1622,26 @@ def show_comparison():
         with right:
             second = comparison_picker(2, directory, defaults[1])
         matches = [first, second]
-        more = st.toggle("Add up to two more companies", value=st.session_state.get("last_compare_more", False))
-        st.session_state["last_compare_more"] = more
-        if more:
-            left, right = st.columns(2)
-            with left:
-                matches.append(comparison_picker(3, directory, ""))
-            with right:
-                matches.append(comparison_picker(4, directory, ""))
+        slots = st.session_state.get("comparison_slots", 2)
+        if slots > 2:
+            extra_columns = st.columns(2)
+            for slot, column in enumerate(extra_columns[:slots - 2], start=3):
+                with column:
+                    field, remove = st.columns((6, 1), gap="small", vertical_alignment="top")
+                    with field:
+                        match = comparison_picker(slot, directory, "")
+                        st.session_state[f"comparison_choice_{slot}"] = match
+                        matches.append(match)
+                    with remove:
+                        st.button(
+                            "−", key=f"remove_comparison_company_{slot}", help=f"Remove company {slot}",
+                            on_click=remove_comparison_slot, args=(slot,),
+                        )
+        st.button(
+            "＋", key="add_comparison_company", disabled=slots >= 4,
+            help="Add a company" if slots < 4 else "Four companies maximum",
+            on_click=add_comparison_slot,
+        )
 
     if first is None or second is None:
         return
@@ -1639,12 +2051,7 @@ overview_page = st.Page(show_overview, title=OVERVIEW, url_path="overview", visi
 page = st.navigation([home_page, search_page, compare_page, assistant_page, overview_page], position="hidden")
 
 if page.url_path:
-    with st.container(horizontal=True, gap="small"):
-        for destination in (home_page, search_page, compare_page, assistant_page):
-            st.page_link(destination, label=destination.title, icon=destination.icon)
-
-if page.url_path and page.url_path != assistant_page.url_path:
-    st.html(HEADER)
+    show_site_masthead((home_page, search_page, compare_page, assistant_page))
 page.run()
 
 if page.url_path and page.url_path != assistant_page.url_path:
