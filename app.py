@@ -1,5 +1,6 @@
 """BullBearBrief: explore and compare financial data from SEC filings."""
 
+import csv
 import json
 import os
 import re
@@ -12,6 +13,7 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 import altair as alt
@@ -675,6 +677,104 @@ def metric_cards_component():
     )
 
 
+CASHFLOW_METRICS = {
+    "Operating cash flow": ("operating_cash_flow", "operating_cash_flow_usd"),
+    "Capital expenditures": ("capital_expenditures", "capital_expenditures_usd"),
+    "Free cash flow": ("free_cash_flow", "free_cash_flow_usd"),
+    "Free cash flow margin": ("free_cash_flow_margin", "free_cash_flow_margin_pct"),
+}
+CASHFLOW_KEYS = {key for key, _ in CASHFLOW_METRICS.values()}
+RATIO_KEYS = {"operating_margin", "free_cash_flow_margin"}
+CASHFLOW_DEFINITION = (
+    "Calculated free cash flow is operating cash flow minus cash capital expenditures. "
+    "Free cash flow margin divides that result by revenue."
+)
+NVDA_CAPEX_NOTE = (
+    "NVIDIA’s capital expenditures include purchases of intangible assets as well as property and equipment. "
+    "Its calculated free cash flow and margin use that broader line."
+)
+ACCESSION_PATTERN = re.compile(r"\d{10}-\d{2}-\d{6}")
+
+
+@st.cache_resource(max_entries=2)
+def read_cashflow_index(path, modified, size):
+    by_accession = {}
+    by_ticker = {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            accession = ACCESSION_PATTERN.search(row["sec_filing_url"])
+            if accession:
+                by_accession[accession[0]] = row
+                by_ticker.setdefault(row["ticker"], []).append(row)
+    return by_accession, by_ticker
+
+
+def cashflow_index():
+    for name in ("cashflow_all.csv", "cashflow_verified.csv"):
+        path = DATA_DIR / name
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            continue
+        return read_cashflow_index(path, stat.st_mtime_ns, stat.st_size)
+    return {}, {}
+
+
+def cashflow_record(filing):
+    if not filing.get("accession_number"):
+        return None
+    by_accession, _ = cashflow_index()
+    return by_accession.get(filing["accession_number"])
+
+
+def cashflow_values(row):
+    if not row:
+        return {}
+    return {
+        key: (float(row[column]) / (100 if key in RATIO_KEYS else 1)
+              if row[column] else None)
+        for key, column in CASHFLOW_METRICS.values()
+    }
+
+
+def enrich_cashflow_history(history):
+    by_accession, _ = cashflow_index()
+    result = []
+    for year in history:
+        accession = ACCESSION_PATTERN.search(year["source"])
+        row = by_accession.get(accession[0]) if accession else None
+        result.append({
+            **year, "values": {**year["values"], **cashflow_values(row)},
+            "cashflow_ticker": row["ticker"] if row else None,
+        })
+    return result
+
+
+def prior_cashflow_record(row):
+    end = date.fromisoformat(row["fiscal_year_end"])
+    _, by_ticker = cashflow_index()
+    return max(
+        (old for old in by_ticker.get(row["ticker"], ())
+         if 335 <= (end - date.fromisoformat(old["fiscal_year_end"])).days <= 395),
+        key=lambda old: old["fiscal_year_end"], default=None,
+    )
+
+
+def cashflow_metric_changes(filing, metric):
+    row = cashflow_record(filing)
+    if not row:
+        return None, None, None
+    prior = cashflow_values(prior_cashflow_record(row)).get(metric)
+    current = cashflow_values(row).get(metric)
+    change = None
+    if current is not None and prior is not None:
+        if metric in RATIO_KEYS:
+            change = current - prior
+        elif prior > 0:
+            change = current / prior - 1
+    return current, prior, change
+
+
 def show_financials(filing):
     show_header(filing)
     metrics = filing["metrics"]
@@ -688,6 +788,14 @@ def show_financials(filing):
         ("Net income", metrics["net_income"]["current"], yoy(metrics["net_income"]["yoy_growth"]),
          "Profit after expenses, interest, and taxes.", False),
     )
+    cashflow = cashflow_record(filing)
+    if cashflow:
+        cards += tuple(
+            (label, value, f"{change * 100:+.1f} pts YoY" if key in RATIO_KEYS and change is not None else yoy(change),
+             CASHFLOW_DEFINITION, key in RATIO_KEYS)
+            for label, (key, _) in CASHFLOW_METRICS.items()
+            for value, _, change in (cashflow_metric_changes(filing, key),)
+        )
     metric_cards_component()(
         data={
             "signature": f"{filing['company']}:{filing['accession_number']}",
@@ -699,6 +807,10 @@ def show_financials(filing):
         },
         key="company_animated_metrics",
     )
+    if cashflow:
+        st.caption(CASHFLOW_DEFINITION)
+        if cashflow["ticker"] == "NVDA":
+            st.caption(NVDA_CAPEX_NOTE)
 
 
 def show_company(ticker, filing=None):
@@ -741,6 +853,11 @@ def show_company(ticker, filing=None):
 
 
 def comparison_value(filing, metric):
+    if metric in CASHFLOW_METRICS:
+        key, _ = CASHFLOW_METRICS[metric]
+        ratio = key in RATIO_KEYS
+        value = cashflow_values(cashflow_record(filing)).get(key)
+        return value, PERCENT_POINT if ratio else USD_BILLION, "%" if ratio else "USD billions"
     concept, field, scale, unit = COMPARISON_METRICS[metric]
     raw = filing["metrics"][concept][field] if concept else filing[field]
     return raw, scale, unit
@@ -799,6 +916,7 @@ def fetch_company_snapshot(cik, identity):
     company_facts = sec_json(f"/api/xbrl/companyfacts/CIK{cik}.json", identity)
     snapshot = extract_financials(cik, submissions, company_facts, filing)
     snapshot["industry"] = submissions.get("sicDescription")
+    snapshot["website"] = submissions.get("website")
     return snapshot
 
 
@@ -865,12 +983,12 @@ def cached_annual_trends(cik):
 
 
 def show_trend_chart(history, metric, label):
-    ratio = metric == "operating_margin"
+    ratio = metric in RATIO_KEYS
     scale = 1 if ratio else 1e9
     value_format = ".1%" if ratio else ",.2f"
     segments, rows = 0, []
     for year in history:
-        value = year["values"][metric]
+        value = year["values"].get(metric)
         if value is None:
             segments += 1
             continue
@@ -951,14 +1069,18 @@ def show_trends(cik):
         st.caption(f"Data source · {origin}")
         if len(history) < 5:
             st.caption(f"{len(history)} annual filing periods are available for this company.")
-        selected = st.selectbox("Trend metric", list(TREND_METRICS), key=f"trend_metric_{cik}")
-        show_trend_chart(history, TREND_METRICS[selected], selected)
+        history = enrich_cashflow_history(history)
+        options = dict(TREND_METRICS)
+        if any(year["cashflow_ticker"] for year in history):
+            options.update({label: key for label, (key, _) in CASHFLOW_METRICS.items()})
+        selected = st.selectbox("Trend metric", list(options), key=f"trend_metric_{cik}")
+        show_trend_chart(history, options[selected], selected)
         table = []
         for annual in reversed(history):
             record = {"Fiscal year ended": annual["period"], "Filing date": annual["filed"]}
-            for label, key in TREND_METRICS.items():
-                value = annual["values"][key]
-                record[label] = percent(value) if key == "operating_margin" else billions(value)
+            for label, key in options.items():
+                value = annual["values"].get(key)
+                record[label] = percent(value) if key in RATIO_KEYS else billions(value)
             record["SEC filing"] = annual["source"]
             table.append(record)
         st.dataframe(
@@ -966,6 +1088,10 @@ def show_trends(cik):
             column_config={"SEC filing": st.column_config.LinkColumn(display_text="Open 10-K")},
         )
         st.caption("Values come from each year’s original 10-K. N/A indicates a missing or ambiguous value.")
+        if any(year["cashflow_ticker"] for year in history):
+            st.caption(CASHFLOW_DEFINITION)
+        if any(year["cashflow_ticker"] == "NVDA" for year in history):
+            st.caption(NVDA_CAPEX_NOTE)
 
 
 COMPANY_PROFILES = {
@@ -977,9 +1103,108 @@ COMPANY_PROFILES = {
 }
 
 
+COMPANY_WEBSITES = {
+    "AAPL": "www.apple.com",
+    "ADBE": "www.adobe.com",
+    "AMD": "www.amd.com",
+    "COST": "www.costco.com",
+    "GOOGL": "abc.xyz",
+    "MSFT": "www.microsoft.com",
+    "NVDA": "www.nvidia.com",
+}
+
+PROFILE_LOGO_HTML = """
+<div class="brand-heading">
+  <div class="brand-icon" aria-hidden="true"><span></span><img alt="" hidden></div>
+  <h3>About the company</h3>
+</div>
+"""
+PROFILE_LOGO_CSS = """
+.brand-heading { display: flex; align-items: center; gap: .68rem; }
+.brand-heading h3 { margin: 0; padding: 0; font-size: 1.25rem; }
+.brand-icon {
+    box-sizing: border-box; display: grid; place-items: center; flex: none;
+    width: 2.55rem; height: 2.55rem; border-radius: .7rem; overflow: hidden;
+    background: #25443f; color: #d7f3e9; border: 1px solid #4b7268;
+    font-size: .65rem; font-weight: 750;
+}
+.brand-icon img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: .23rem; box-sizing: border-box; }
+.brand-icon [hidden] { display: none; }
+"""
+PROFILE_LOGO_JS = """
+export default function ({parentElement, data}) {
+    const badge = parentElement.querySelector("span");
+    const logo = parentElement.querySelector("img");
+    badge.textContent = data.ticker.slice(0, 6);
+    badge.hidden = false;
+    logo.hidden = true;
+    const urls = data.logo_urls;
+    let next = 0;
+    function tryNext() {
+        if (next >= urls.length) return;
+        logo.src = urls[next++];
+    }
+    logo.onload = () => { logo.hidden = false; badge.hidden = true; };
+    logo.onerror = () => {
+        logo.hidden = true;
+        badge.hidden = false;
+        tryNext();
+    };
+    logo.referrerPolicy = "no-referrer";
+    tryNext();
+    return () => { logo.onload = null; logo.onerror = null; };
+}
+"""
+
+
+def company_icon_url(ticker, filing, featured):
+    website = COMPANY_WEBSITES.get(featured or ticker) or (filing or {}).get("website")
+    if not isinstance(website, str) or not website.strip():
+        return None
+    website = website.strip()
+    try:
+        parsed = urlsplit(website if "://" in website else "https://" + website)
+        hostname = parsed.hostname or ""
+        if parsed.scheme not in ("https", "http") or parsed.username or parsed.password or parsed.port:
+            return None
+    except ValueError:
+        return None
+    if not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}", hostname):
+        return None
+    if hostname.endswith((".localhost", ".local", ".internal", ".test", ".invalid")):
+        return None
+    return f"https://{hostname}/favicon.ico"
+
+
+def company_logo_sources(ticker, filing, featured):
+    favicon = company_icon_url(ticker, filing, featured)
+    key = os.environ.get("LOGO_DEV_PUBLISHABLE_KEY", "").strip()
+    sources = []
+    if re.fullmatch(r"pk_[A-Za-z0-9_-]+", key) and re.fullmatch(r"[A-Z0-9.-]+", ticker):
+        parameters = urlencode({"token": key, "size": 64, "retina": "true", "fallback": "404"})
+        sources.append(f"https://img.logo.dev/ticker/{quote(ticker, safe='')}?{parameters}")
+        if favicon:
+            domain = urlsplit(favicon).hostname
+            sources.append(f"https://img.logo.dev/{quote(domain, safe='')}?{parameters}")
+    if favicon:
+        sources.append(favicon)
+    return sources
+
+
+@st.cache_resource
+def profile_logo_component():
+    return st.components.v2.component(
+        "bullbearbrief_profile_logo", html=PROFILE_LOGO_HTML, css=PROFILE_LOGO_CSS, js=PROFILE_LOGO_JS,
+    )
+
+
 def show_company_profile(ticker, name, filing, featured):
     with st.container(border=True):
-        st.subheader("About the company")
+        sources = company_logo_sources(ticker, filing, featured)
+        profile_logo_component()(
+            data={"ticker": ticker, "logo_urls": sources},
+            key=f"company_profile_logo_{ticker}",
+        )
         description = COMPANY_PROFILES.get(featured)
         industry = (filing or {}).get("industry")
         if description:
@@ -988,6 +1213,8 @@ def show_company_profile(ticker, name, filing, featured):
             st.write(f"The SEC lists {name} ({ticker}) in the {industry} industry.")
         else:
             st.write(f"{name} is listed in the SEC company directory under {ticker}.")
+        if sources and sources[0].startswith("https://img.logo.dev/"):
+            st.caption("[Logos provided by Logo.dev](https://www.logo.dev/)")
 
 
 AUTOCOMPLETE_HTML = """
@@ -1026,6 +1253,7 @@ AUTOCOMPLETE_CSS = """
 AUTOCOMPLETE_JS = r"""
 export default function ({ parentElement, data, setStateValue }) {
     const input = parentElement.querySelector("input");
+    if (data.label) parentElement.querySelector("label").textContent = data.label;
     const list = parentElement.querySelector("ul");
     const status = parentElement.querySelector(".lookup-status");
     const normalize = value => (value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ");
@@ -1135,19 +1363,21 @@ def company_autocomplete():
     )
 
 
-def select_search_company(directory):
-    component_key = "company_autocomplete"
+def select_search_company(directory, component_key="company_autocomplete",
+                          label="Company name or ticker", default=None):
+    selection_key = f"{component_key}_selection"
     state = st.session_state.get(component_key)
-    previous = getattr(state, "choice", None) or st.session_state.get("company_search_selection")
+    previous = getattr(state, "choice", None) or st.session_state.get(selection_key, default)
     result = company_autocomplete()(
-        data={"directory": [(ticker, name) for ticker, name, _ in directory], "selected": previous},
+        data={"directory": [(ticker, name) for ticker, name, _ in directory],
+              "selected": previous, "label": label},
         default={"choice": previous},
         key=component_key, on_choice_change=lambda: None,
     )
     ticker = result.choice or previous
     match = next((entry for entry in directory if entry[0] == ticker), None)
     if match:
-        st.session_state["company_search_selection"] = match[0]
+        st.session_state[selection_key] = match[0]
     return match
 
 
@@ -1190,44 +1420,23 @@ def show_search():
         show_company(featured, filing)
 
 
-def comparison_picker(slot, directory, default):
-    query = st.text_input(
-        f"Company {slot}", value=st.session_state.get(f"compare_query_{slot}", default),
-        placeholder="Company name or ticker", max_chars=100, key=f"compare_input_{slot}",
-        help="Enter a company name or ticker and press Enter.",
+def comparison_picker(slot, directory, default, position=None):
+    return select_search_company(
+        directory, component_key=f"compare_autocomplete_{slot}",
+        label=f"Company {position or slot}", default=default or None,
     )
-    st.session_state[f"compare_query_{slot}"] = query
-    if not query.strip():
-        return None
-    matches = search_companies(query, directory)
-    if not matches:
-        st.caption("No matching company.")
-        return None
-    exact = query.strip().upper().replace(".", "-")
-    match = next((result for result in matches if result[0] == exact), None)
-    if match is None:
-        if len(matches) > 1:
-            match = st.selectbox(
-                f"Matches for company {slot}", matches,
-                format_func=lambda row: f"{row[0]} · {KNOWN_NAMES.get(row[0], row[1])}",
-                key=f"compare_match_{slot}",
-            )
-        else:
-            match = matches[0]
-    ticker, name, _ = match
-    st.caption(f"{KNOWN_NAMES.get(ticker, name)} · {ticker}")
-    return match
 
 
 MOTION_CHART_HTML = """
 <section class="comparison" aria-label="Interactive financial comparison">
   <div class="comparison-top">
-    <div class="metric-list" role="group" aria-label="Chart metric"></div>
+    <div class="metric-groups" role="group" aria-label="Metric category"></div>
     <details class="comparison-settings">
       <summary aria-label="Chart color settings" title="Chart color settings">⚙</summary>
       <div class="color-menu"></div>
     </details>
   </div>
+  <div class="metric-list" role="group" aria-label="Chart metric"></div>
   <div class="chart-heading">
     <h3></h3>
     <span class="unit"></span>
@@ -1258,7 +1467,14 @@ MOTION_CHART_CSS = """
     align-items: center;
     gap: .5rem;
 }
-.metric-list { flex-wrap: wrap; }
+.metric-list { flex-wrap: wrap; margin-top: .75rem; }
+.metric-groups { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.metric-groups button {
+    padding: .45rem .68rem; border: 1px solid transparent; border-radius: .5rem;
+    background: transparent; color: var(--muted);
+}
+.metric-groups button[aria-pressed="true"] { background: #264440; color: #e7fbf5; border-color: #426b65; }
+.metric-list button[hidden] { display: none; }
 .comparison-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .65rem; }
 .comparison-settings { position: relative; flex: none; z-index: 2; }
 .comparison-settings summary {
@@ -1344,6 +1560,7 @@ export default function ({ data, parentElement }) {
     if (!panel || !data) return;
 
     const metricList = panel.querySelector(".metric-list");
+    const groupList = panel.querySelector(".metric-groups");
     const rowGroup = panel.querySelector(".company-rows");
     const axis = panel.querySelector(".chart-axis");
     const summary = panel.querySelector(".chart-summary");
@@ -1357,6 +1574,10 @@ export default function ({ data, parentElement }) {
     const sameCompanies = signature === panel.dataset.companies;
     let active = sameCompanies && names.includes(panel.dataset.metric) ? panel.dataset.metric : names[0];
     let focused = sameCompanies ? panel.dataset.ticker || "" : "";
+    const groups = Object.entries(data.groups);
+    let currentGroup = groups.find(([_, members]) => members.includes(active))?.[0] || groups[0][0];
+    const lastMetric = Object.create(null);
+    lastMetric[currentGroup] = active;
     panel.dataset.companies = signature;
 
     const colors = ["#70ded0", "#92b7ff", "#f3be79", "#dda9f2"];
@@ -1391,6 +1612,17 @@ export default function ({ data, parentElement }) {
     };
 
     metricList.replaceChildren();
+    groupList.replaceChildren();
+    const groupButtons = groups.map(([group, members]) => {
+        const button = add(groupList, "button", "", group);
+        button.type = "button";
+        button.addEventListener("click", () => {
+            currentGroup = group;
+            active = lastMetric[group] || members[0];
+            render();
+        });
+        return button;
+    });
     rowGroup.replaceChildren();
     colorMenu.replaceChildren();
     const controls = names.map(name => {
@@ -1398,6 +1630,7 @@ export default function ({ data, parentElement }) {
         button.type = "button";
         button.addEventListener("click", () => {
             active = name;
+            lastMetric[currentGroup] = name;
             render();
         });
         return button;
@@ -1438,67 +1671,95 @@ export default function ({ data, parentElement }) {
         return { company, button, bar, zero, value };
     });
 
-    const interpretation = {
-        "Revenue": [
-            "Higher sales indicate greater scale for the period. Operating margin shows how much of those sales became operating profit.",
-            "For the next filing, watch whether sales growth holds and whether margins improve alongside it.",
-        ],
-        "Revenue growth": [
-            "Faster growth shows stronger recent sales momentum. A small prior-year base or a one-time boost can make growth look unusually high.",
-            "For the next filing, see whether growth persists and whether it translates into higher operating income.",
-        ],
-        "Operating income": [
-            "Higher operating income means more profit from operations in dollar terms. Compare operating margins to see how efficiently each company earned it.",
-            "For the next filing, check whether operating income rises alongside sales and whether the cost changes in management’s discussion look repeatable.",
-        ],
-        "Operating margin": [
-            "A higher margin means more operating profit per dollar of sales. Business mix and accounting differences can affect the comparison.",
-            "For the next filing, watch whether margin holds as sales change. Management’s discussion can help explain cost or pricing changes.",
-        ],
-        "Net income": [
-            "Higher net income means higher reported bottom-line profit. Taxes, financing costs, and one-time gains can affect the gap.",
-            "To assess whether the difference may persist, look at operating income and check the filing for unusual gains or losses.",
-        ],
-        "Net income growth": [
-            "Faster net income growth shows a stronger reported earnings change. Prior-year earnings and unusual gains or losses can skew the rates.",
-            "To assess whether the growth may persist, check whether revenue and operating income also improved.",
-        ],
+    const contextMetric = {
+        "Revenue": "Operating margin",
+        "Revenue growth": "Operating margin",
+        "Operating income": "Operating margin",
+        "Operating margin": "Revenue growth",
+        "Net income": "Operating income",
+        "Net income growth": "Revenue growth",
+        "Operating cash flow": "Net income",
+        "Capital expenditures": "Free cash flow",
+        "Free cash flow": "Free cash flow margin",
+        "Free cash flow margin": "Operating margin",
+    };
+    const forwardCheck = {
+        "Revenue": "whether revenue growth is accompanied by a stable or rising operating margin",
+        "Revenue growth": "whether sales growth continues without a decline in operating margin",
+        "Operating income": "whether operating income can grow while operating margin holds up",
+        "Operating margin": "whether the company can sustain its margin as sales grow or contract",
+        "Net income": "whether operating income moves with net income, and whether taxes or one-time gains explain any gap",
+        "Net income growth": "whether earnings growth is supported by sales growth or reflects a change elsewhere in the income statement",
+        "Operating cash flow": "whether cash flow tracks earnings or is influenced by temporary working-capital changes",
+        "Capital expenditures": "whether the extra spending supports capacity or growth and how it affects free cash flow",
+        "Free cash flow": "whether the difference persists after accounting for capital spending and working-capital swings",
+        "Free cash flow margin": "whether more of each sales dollar still becomes free cash flow after capital spending",
     };
 
     function renderAnalysis(kind) {
         analysis.hidden = rows.length < 2;
         analysisList.replaceChildren();
         if (analysis.hidden) return;
-
-        const ranked = rows.map(({company}) => ({
-            company, value: company.values[active],
-        })).filter(item => Number.isFinite(item.value)).sort((a, b) => b.value - a.value);
+        const rank = metric => rows.map(({company}) => ({company, value: company.values[metric]}))
+            .filter(item => Number.isFinite(item.value)).sort((a, b) => b.value - a.value);
+        const ranked = rank(active);
         if (ranked.length < 2) {
             add(analysisList, "li", "", "At least two reported values are needed to compare this metric.");
             return;
         }
 
-        const leader = ranked[0];
-        const runnerUp = ranked[1];
+        const [leader, runnerUp] = ranked;
         const tied = ranked.filter(item => item.value === leader.value);
-        const absent = rows.filter(row => !Number.isFinite(row.company.values[active]));
-        const reports = ranked.map(item => item.company.ticker + " " + format(item.value, kind)).join(" · ");
-        let lead;
-        if (tied.length > 1) {
-            lead = tied.map(item => item.company.ticker).join(", ") +
-                   " tie at " + format(leader.value, kind) + ".";
-        } else {
-            lead = leader.company.ticker + " leads " + runnerUp.company.ticker + " on " +
-                   active.toLowerCase() + " by " + format(leader.value - runnerUp.value, kind, true) + ".";
-        }
-        const missing = absent.length ? " Unavailable: " + absent.map(row => row.company.ticker).join(", ") + "." : "";
+        const symbol = leader.company.ticker;
+        const nearest = runnerUp.company.ticker;
+        const gap = format(leader.value - runnerUp.value, kind, true);
+        const lead = tied.length > 1
+            ? tied.map(item => item.company.ticker).join(", ") + " share the lead at " + format(leader.value, kind) + "."
+            : (active === "Capital expenditures"
+                ? symbol + " spent " + gap + " more than " + nearest
+                : symbol + " leads " + nearest + " on " + active.toLowerCase() + " by " + gap) +
+              ": " + format(leader.value, kind) + " vs. " + format(runnerUp.value, kind) + ".";
+        const missing = rows.length > ranked.length ? " This ranking uses the available figures." : "";
         const dates = new Set(ranked.map(item => item.company.period)).size > 1
-            ? " Check the fiscal year-end dates above when comparing periods."
+            ? " The fiscal years end on different dates, which can affect the comparison."
             : "";
-        const [meaning, next] = interpretation[active];
-        add(analysisList, "li", "", lead + " " + reports + "." + missing);
-        add(analysisList, "li", "", meaning + dates);
-        add(analysisList, "li", "", next);
+
+        const companion = contextMetric[active];
+        const companionKind = data.metrics[companion];
+        const companionRank = rank(companion);
+        const own = leader.company.values[companion];
+        let context = symbol + " leads on this measure. Compare " + companion.toLowerCase() +
+            " alongside it to assess whether that edge carries over.";
+        if (companionRank.length >= 2 && Number.isFinite(own)) {
+            const best = companionRank[0];
+            const other = best.company.ticker === symbol ? companionRank[1] : best;
+            const delta = own - other.value;
+            const ownText = format(own, companionKind);
+            const otherText = format(other.value, companionKind);
+            if (delta === 0) {
+                context = symbol + " and " + other.company.ticker + " both report " + ownText +
+                    " for " + companion.toLowerCase() + ", so that measure does not distinguish them.";
+            } else {
+                context = symbol + (delta < 0 ? " trails " : " also leads ") + other.company.ticker + " on " +
+                    companion.toLowerCase() + " (" + ownText + " vs. " + otherText + "). " +
+                    (delta < 0 ? "The advantage depends on which metric matters to the comparison."
+                               : "The advantage shows up on both measures in these filings.");
+            }
+        }
+        if (active === "Capital expenditures") {
+            const otherCash = runnerUp.company.values[companion];
+            context = Number.isFinite(own) && Number.isFinite(otherCash)
+                ? symbol + " reports " + format(own, companionKind) + " in calculated free cash flow, versus " +
+                  format(otherCash, companionKind) + " for " + nearest +
+                  ". Capital spending can reflect expansion or the cost of maintaining existing capacity."
+                : "Capital spending can reflect expansion or the cost of maintaining existing capacity. " +
+                  "Check how the spending translates into free cash flow.";
+        }
+        const watch = "In the next filing for " + symbol + ", check " + forwardCheck[active] +
+            (active === "Capital expenditures" ? "." : ". That will help assess whether the current lead is durable.");
+        add(analysisList, "li", "", lead + missing);
+        add(analysisList, "li", "", context + dates);
+        add(analysisList, "li", "", watch);
     }
 
     function render() {
@@ -1508,7 +1769,11 @@ export default function ({ data, parentElement }) {
         const kind = data.metrics[active];
         metricTitle.textContent = active;
         unit.textContent = kind === "currency" ? "USD" : "Percent";
-        controls.forEach((button, index) => button.setAttribute("aria-pressed", names[index] === active));
+        groupButtons.forEach((button, index) => button.setAttribute("aria-pressed", groups[index][0] === currentGroup));
+        controls.forEach((button, index) => {
+            button.hidden = !data.groups[currentGroup].includes(names[index]);
+            button.setAttribute("aria-pressed", names[index] === active);
+        });
         const available = rows.map(row => row.company.values[active]).filter(Number.isFinite);
         const lowest = -axisLimit(Math.abs(Math.min(0, ...available)));
         const highest = axisLimit(Math.max(0, ...available)) || (lowest === 0 ? 1 : 0);
@@ -1564,10 +1829,22 @@ def animated_chart_component():
     )
 
 
-def comparison_chart(filings):
+def comparison_groups(include_cashflow):
+    groups = {
+        "Revenue": ["Revenue", "Revenue growth"],
+        "Profitability": ["Operating income", "Operating margin", "Net income", "Net income growth"],
+    }
+    if include_cashflow:
+        groups["Cash flow"] = list(CASHFLOW_METRICS)
+    return groups
+
+
+def comparison_chart(filings, groups):
+    metric_names = [name for group in groups.values() for name in group]
+    sample = next(iter(filings.values()))
     metrics = {
-        metric: "percent" if unit == "%" else "currency"
-        for metric, (_, _, _, unit) in COMPARISON_METRICS.items()
+        metric: "percent" if comparison_value(sample, metric)[2] == "%" else "currency"
+        for metric in metric_names
     }
     companies = [
         {
@@ -1579,29 +1856,27 @@ def comparison_chart(filings):
         for ticker, filing in filings.items()
     ]
     animated_chart_component()(
-        data={"metrics": metrics, "companies": companies},
+        data={"metrics": metrics, "companies": companies, "groups": groups},
         key="comparison_chart",
     )
 
 
 def add_comparison_slot():
-    count = st.session_state.get("comparison_slots", 2)
-    st.session_state["comparison_slots"] = min(count + 1, 4)
+    state = st.session_state
+    extras = state.get("comparison_extra_slots", [])
+    unused = next((slot for slot in (3, 4) if slot not in extras), None)
+    if unused is not None:
+        state["comparison_extra_slots"] = [*extras, unused]
 
 
 def remove_comparison_slot(slot):
     state = st.session_state
-    slots = state.get("comparison_slots", 2)
-    if slot not in (3, 4) or slot > slots:
-        return
-    fourth = state.get("comparison_choice_4")
-    fourth_query = fourth[0] if fourth else state.get("compare_query_4", "")
-    for removed in range(slot, slots + 1):
-        for field in ("compare_input_", "compare_query_", "compare_match_", "comparison_choice_"):
-            state.pop(f"{field}{removed}", None)
-    if slot == 3 and slots == 4:
-        state["compare_query_3"] = fourth_query
-    state["comparison_slots"] = slots - 1
+    extras = state.get("comparison_extra_slots", [])
+    if slot in extras:
+        state["comparison_extra_slots"] = [item for item in extras if item != slot]
+        key = f"compare_autocomplete_{slot}"
+        state.pop(key, None)
+        state.pop(f"{key}_selection", None)
 
 
 def show_comparison():
@@ -1622,24 +1897,22 @@ def show_comparison():
         with right:
             second = comparison_picker(2, directory, defaults[1])
         matches = [first, second]
-        slots = st.session_state.get("comparison_slots", 2)
-        if slots > 2:
+        extras = st.session_state.get("comparison_extra_slots", [])
+        if extras:
             extra_columns = st.columns(2)
-            for slot, column in enumerate(extra_columns[:slots - 2], start=3):
+            for position, (slot, column) in enumerate(zip(extras, extra_columns), start=3):
                 with column:
                     field, remove = st.columns((6, 1), gap="small", vertical_alignment="top")
                     with field:
-                        match = comparison_picker(slot, directory, "")
-                        st.session_state[f"comparison_choice_{slot}"] = match
-                        matches.append(match)
+                        matches.append(comparison_picker(slot, directory, "", position))
                     with remove:
                         st.button(
-                            "−", key=f"remove_comparison_company_{slot}", help=f"Remove company {slot}",
+                            "−", key=f"remove_comparison_company_{slot}", help=f"Remove company {position}",
                             on_click=remove_comparison_slot, args=(slot,),
                         )
         st.button(
-            "＋", key="add_comparison_company", disabled=slots >= 4,
-            help="Add a company" if slots < 4 else "Four companies maximum",
+            "＋", key="add_comparison_company", disabled=len(extras) >= 2,
+            help="Add a company" if len(extras) < 2 else "Four companies maximum",
             on_click=add_comparison_slot,
         )
 
@@ -1687,17 +1960,25 @@ def show_comparison():
     if len(filings) < 2:
         return
 
-    comparison_chart(filings)
+    cashflow_rows = [row for filing in filings.values() if (row := cashflow_record(filing))]
+    groups = comparison_groups(bool(cashflow_rows))
+    comparison_chart(filings, groups)
+    if cashflow_rows:
+        st.caption(CASHFLOW_DEFINITION)
+        if any(row["ticker"] == "NVDA" for row in cashflow_rows):
+            st.caption(NVDA_CAPEX_NOTE)
 
-    table = {"Metric": ["Fiscal year end", *COMPARISON_METRICS]}
-    for ticker, filing in filings.items():
-        values = [filing["period_of_report"]]
-        for name in COMPARISON_METRICS:
-            raw, _, unit = comparison_value(filing, name)
-            values.append(percent(raw) if unit == "%" else billions(raw))
-        table[ticker] = values
     st.subheader("Financials at a glance")
-    st.dataframe(table, hide_index=True, width="stretch")
+    for tab, metric_names in zip(st.tabs(list(groups)), groups.values()):
+        with tab:
+            table = {"Metric": ["Fiscal year end", *metric_names]}
+            for ticker, filing in filings.items():
+                values = [filing["period_of_report"]]
+                for name in metric_names:
+                    raw, _, unit = comparison_value(filing, name)
+                    values.append(percent(raw) if unit == "%" else billions(raw))
+                table[ticker] = values
+            st.dataframe(table, hide_index=True, width="stretch")
     st.caption("Companies may report over different fiscal years. Check the dates and filings before comparing.")
     with st.expander("Source filings"):
         for ticker, filing in filings.items():
@@ -1735,15 +2016,19 @@ CHAT_METRICS = {
     "operating_income": ("Operating income", r"\b(?:operating (?:income|profit|earnings|loss))\b"),
     "operating_margin": ("Operating margin", r"\b(?:operating (?:profit )?margin)\b"),
     "net_income": ("Net income", r"\b(?:net (?:income|profit|earnings|loss)|bottom line)\b"),
+    "operating_cash_flow": ("Operating cash flow", r"\b(?:operating cash flow|cash (?:flow |provided )?from operations)\b"),
+    "capital_expenditures": ("Capital expenditures", r"\b(?:capex|capital expenditures?|capital spending)\b"),
+    "free_cash_flow": ("Free cash flow", r"\b(?:free cash flow|fcf)\b(?!\s+margin)"),
+    "free_cash_flow_margin": ("Free cash flow margin", r"\b(?:free cash flow|fcf) margin\b"),
 }
 CHAT_PERIODS = ("latest", "prior", "change")
 OUTSIDE_METRIC_SCOPE = re.compile(
     r"\b(?:why|forecast|guidance|quarter(?:ly)?|stock price|gross (?:profit|margin)|"
-    r"eps|ebitda|cash flow|debt|dividend|share buyback|should (?:i|we) (?:buy|sell|invest))\b"
+    r"eps|ebitda|(?:financing|investing) cash flow|debt|dividend|share buyback|should (?:i|we) (?:buy|sell|invest))\b"
 )
 UNSUPPORTED_QUESTION = (
     "I can look up annual revenue, operating income, operating margin, and net income, "
-    "including prior-year figures and changes when available. Try asking for one of those metrics."
+    "including prior-year figures and changes when available. Cash-flow metrics are also available when the saved SEC data supports them."
 )
 
 
@@ -1834,6 +2119,8 @@ def model_question_intent(question, last_metrics):
 
 
 def answer_metric_values(filing, metric):
+    if metric in CASHFLOW_KEYS:
+        return cashflow_metric_changes(filing, metric)
     metrics = filing["metrics"]
     if metric != "operating_margin":
         record = metrics[metric]
@@ -1849,7 +2136,7 @@ def answer_metric_values(filing, metric):
 def display_chat_value(value, metric):
     if value is None:
         return "unavailable in the filing data"
-    if metric == "operating_margin":
+    if metric in RATIO_KEYS:
         return f"{value:.2%}"
     if abs(value) >= 1e9:
         return f"${value / 1e9:,.2f} billion"
@@ -1876,13 +2163,25 @@ def build_metric_answer(filing, question, selection):
             old = display_chat_value(prior, metric)
             if change is None:
                 delta = "change unavailable"
-            elif metric == "operating_margin":
+            elif metric in RATIO_KEYS:
                 delta = f"{change * 100:+.2f} percentage points"
             else:
                 delta = f"{change:+.2%}"
             lines.append(f"- **{label}** · {value}, from {old} in the prior year ({delta})")
         else:
             lines.append(f"- **{label}** · {value}")
+    if CASHFLOW_KEYS.intersection(metrics):
+        row = cashflow_record(filing)
+        if row:
+            lines.append(f"\n{CASHFLOW_DEFINITION}")
+            if row["ticker"] == "NVDA":
+                lines.append(f"\n{NVDA_CAPEX_NOTE}")
+            if period in ("prior", "change"):
+                prior = prior_cashflow_record(row)
+                if prior:
+                    lines.append(f"\n[Prior-year SEC filing]({prior['sec_filing_url']})")
+        else:
+            lines.append("\nNo saved cash-flow figures match this filing. Check Five-year trends for earlier years.")
     return "\n".join(lines)
 
 
