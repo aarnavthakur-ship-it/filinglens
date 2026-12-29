@@ -49,13 +49,16 @@ KNOWN_NAMES = {
 SITE_HEADER_STYLE = """
 <style>
 [data-testid="stMainBlockContainer"]:has(.st-key-site_masthead) { padding-top: 4.05rem; }
-.bbb-brand {
-    display: flex; align-items: center; gap: .55rem;
+.st-key-site_brand a {
+    position: relative; display: inline-flex; align-items: center; gap: .55rem;
+    min-height: 2.6rem; width: max-content; max-width: 100%;
     color: var(--text-color, #f1fcfa); font-weight: 740; letter-spacing: -.025em;
     font-size: 1.06rem; white-space: nowrap;
 }
-.bbb-brand-nebula {
-    position: relative; display: inline-block; width: 2rem; height: 2rem; flex: none;
+.st-key-site_brand a:focus-visible { outline: 2px solid #a3dfd1; outline-offset: 2px; }
+.st-key-site_brand a p { font: inherit; }
+.st-key-site_brand a::before {
+    content: ""; display: block; width: 2rem; height: 2rem; flex: none;
     border-radius: 50%; overflow: hidden;
     background:
         radial-gradient(circle at 67% 28%, #eefcf9 0 1px, transparent 2px),
@@ -64,25 +67,23 @@ SITE_HEADER_STYLE = """
         #111a1c;
     box-shadow: inset 0 0 0 1px #57736e;
 }
-.bbb-brand-nebula::after {
-    content: ""; position: absolute; inset: .65rem -.22rem;
+.st-key-site_brand a::after {
+    content: ""; position: absolute; inset-inline-start: .35rem; top: 50%;
+    width: 1.75rem; height: .65rem; pointer-events: none;
     border: 1px solid #a3dfd185; border-radius: 50%;
-    transform: rotate(-29deg); box-shadow: 0 0 .35rem #85cfbf80;
+    transform: translateY(-50%) rotate(-29deg); box-shadow: 0 0 .35rem #85cfbf80;
 }
 .st-key-center_navigation a { white-space: nowrap; }
 </style>
 """
-SITE_BRAND = """
-<div class="bbb-brand"><span class="bbb-brand-nebula" aria-hidden="true"></span><span>BullBearBrief</span></div>
-"""
 
 
-def show_site_masthead(pages):
+def show_site_masthead(home, pages):
     st.html(SITE_HEADER_STYLE)
     with st.container(key="site_masthead"):
         brand, nav, _ = st.columns((1, 3, 1), gap="small", vertical_alignment="center")
-        with brand:
-            st.html(SITE_BRAND)
+        with brand, st.container(key="site_brand"):
+            st.page_link(home, label="BullBearBrief", help="Go to the home page")
         with nav:
             with st.container(key="center_navigation", horizontal=True, horizontal_alignment="center", gap="small"):
                 for destination in pages:
@@ -357,7 +358,7 @@ function mountNebula({canvas, layer, surface, hero = null}) {
         fogReady = true;
     }
 
-    function traceRibbons(time, tilt, energy) {
+    function traceRibbons(time, energy) {
         for (let layer = 0; layer < 6; layer++) {
             context.beginPath();
             for (let point = 0; point <= 64; point++) {
@@ -366,7 +367,7 @@ function mountNebula({canvas, layer, surface, hero = null}) {
                 const drift = Math.sin(time * .0012 - u * 8 + layer * .65) * .038 * energy;
                 const v = .72 - .43 * u + (layer - 2.5) * .035
                           + Math.sin(u * 9 + layer * .46) * .095
-                          + (tilt + drift) * envelope;
+                          + drift * envelope;
                 if (point === 0) context.moveTo(0, v * height);
                 else context.lineTo(u * width, v * height);
             }
@@ -379,13 +380,10 @@ function mountNebula({canvas, layer, surface, hero = null}) {
     function draw(time, moving = true) {
         context.clearRect(0, 0, width, height);
         const idle = moving ? .8 : 0;
-        const energy = Math.max(idle, strength);
-        const lean = strength * (pointerX / width - .5);
-        const tilt = strength * (pointerY / height - .5) * .115;
-        const cloudX = lean * width * .036 + Math.sin(time * .0009) * energy * scale * .035;
-        const cloudY = tilt * height * .25 + Math.cos(time * .0008) * energy * scale * .033;
+        const cloudX = Math.sin(time * .0009) * idle * scale * .035;
+        const cloudY = Math.cos(time * .0008) * idle * scale * .033;
         if (fogReady) context.drawImage(fog, cloudX, cloudY, width, height);
-        traceRibbons(time, tilt, energy);
+        traceRibbons(time, idle);
         const reach = Math.min(58, scale * .145);
         const reachSquared = reach * reach;
         const bend = 1.28 + Math.sin(time * .003) * .35;
@@ -403,10 +401,10 @@ function mountNebula({canvas, layer, surface, hero = null}) {
                 const particle = particles[i];
                 let x = width * .5 + particle.x * width;
                 let y = height * .5 + particle.y * height;
-                if (energy > 0) {
+                if (idle > 0 || strength > 0) {
                     if (!particle.star) {
-                        x += cloudX * .44 + Math.cos(particle.y * 16 + time * .0015) * energy * scale * .009;
-                        y += cloudY * .55 + Math.sin(particle.x * 11 - time * .002) * energy * scale * .019;
+                        x += cloudX * .44 + Math.cos(particle.y * 16 + time * .0015) * idle * scale * .009;
+                        y += cloudY * .55 + Math.sin(particle.x * 11 - time * .002) * idle * scale * .019;
                     }
                     const dx = x - vortexX;
                     const dy = y - vortexY;
@@ -3126,7 +3124,7 @@ overview_page = st.Page(show_overview, title=OVERVIEW, url_path="overview", visi
 page = st.navigation([home_page, search_page, compare_page, assistant_page, overview_page], position="hidden")
 
 if page.url_path:
-    show_site_masthead((home_page, search_page, compare_page, assistant_page))
+    show_site_masthead(home_page, (search_page, compare_page, assistant_page))
 page.run()
 
 if page.url_path and page.url_path != assistant_page.url_path:
