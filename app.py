@@ -9,6 +9,7 @@ from collections import deque
 from contextlib import closing
 from datetime import date
 from functools import lru_cache
+from math import isfinite
 from pathlib import Path
 from threading import Lock
 from time import monotonic, sleep
@@ -90,6 +91,68 @@ def show_site_masthead(pages):
 
 LANDING_STYLE = """
 <style>
+.stApp:has(.st-key-orbital_hero) [data-testid="stMain"] {
+    background:
+        radial-gradient(circle at 56px 189px, #9cdece60 0 0.57px, transparent 0.91px) 0 0 / 337px 337px,
+        radial-gradient(circle at 310px 10px, #a4b9be47 0 0.79px, transparent 1.13px) 0 0 / 337px 337px,
+        radial-gradient(circle at 215px 196px, #9cdece60 0 0.56px, transparent 0.90px) 0 0 / 337px 337px,
+        radial-gradient(circle at 83px 73px, #9cdece60 0 0.61px, transparent 0.95px) 0 0 / 337px 337px,
+        radial-gradient(circle at 190px 113px, #b2d6d53b 0 0.91px, transparent 1.25px) 0 0 / 337px 337px,
+        radial-gradient(circle at 122px 302px, #edf4f673 0 0.82px, transparent 1.16px) 0 0 / 337px 337px,
+        radial-gradient(circle at 253px 209px, #a4b9be47 0 0.82px, transparent 1.16px) 0 0 / 337px 337px,
+        radial-gradient(circle at 194px 264px, #a4b9be47 0 0.88px, transparent 1.22px) 0 0 / 337px 337px,
+        radial-gradient(circle at 171px 235px, #edf4f673 0 0.72px, transparent 1.06px) 0 0 / 337px 337px,
+        radial-gradient(circle at 45px 326px, #9cdece60 0 0.82px, transparent 1.16px) 0 0 / 337px 337px,
+        radial-gradient(circle at 126px 31px, #b2d6d53b 0 0.65px, transparent 0.99px) 0 0 / 337px 337px,
+        radial-gradient(circle at 240px 314px, #edf4f673 0 0.55px, transparent 0.89px) 0 0 / 337px 337px,
+        radial-gradient(circle at 324px 153px, #b2d6d53b 0 0.56px, transparent 0.90px) 0 0 / 337px 337px,
+        radial-gradient(circle at 291px 182px, #edf4f673 0 0.55px, transparent 0.89px) 0 0 / 337px 337px,
+        radial-gradient(circle at 183px 287px, #a4b9be47 0 0.79px, transparent 1.13px) 0 0 / 337px 337px,
+        radial-gradient(circle at 315px 321px, #a4b9be47 0 0.58px, transparent 0.92px) 0 0 / 337px 337px,
+        radial-gradient(circle at 239px 179px, #a4b9be47 0 0.82px, transparent 1.16px) 0 0 / 337px 337px,
+        radial-gradient(circle at 23px 33px, #edf4f673 0 0.76px, transparent 1.10px) 0 0 / 337px 337px,
+        radial-gradient(circle at 239px 16px, #edf4f673 0 0.64px, transparent 0.98px) 0 0 / 337px 337px,
+        radial-gradient(circle at 317px 291px, #edf4f673 0 0.77px, transparent 1.11px) 0 0 / 337px 337px,
+        radial-gradient(circle at 109px 250px, #edf4f673 0 1.41px, transparent 1.75px) 0 0 / 337px 337px,
+        radial-gradient(circle at 58px 276px, #a4b9be47 0 1.24px, transparent 1.58px) 0 0 / 337px 337px,
+        radial-gradient(circle at 157px 82px, #9cdece60 0 1.09px, transparent 1.43px) 0 0 / 337px 337px,
+        radial-gradient(circle at 190px 107px, #9cdece60 0 1.34px, transparent 1.68px) 0 0 / 337px 337px,
+        radial-gradient(circle at 509px 569px, #9cdece60 0 0.65px, transparent 0.99px) 0 0 / 593px 593px,
+        radial-gradient(circle at 442px 326px, #9cdece60 0 0.73px, transparent 1.07px) 0 0 / 593px 593px,
+        radial-gradient(circle at 521px 102px, #9cdece60 0 0.6px, transparent 0.94px) 0 0 / 593px 593px,
+        radial-gradient(circle at 545px 416px, #b2d6d53b 0 0.91px, transparent 1.25px) 0 0 / 593px 593px,
+        radial-gradient(circle at 312px 75px, #9cdece60 0 0.61px, transparent 0.95px) 0 0 / 593px 593px,
+        radial-gradient(circle at 236px 248px, #9cdece60 0 0.7px, transparent 1.04px) 0 0 / 593px 593px,
+        radial-gradient(circle at 202px 120px, #9cdece60 0 0.92px, transparent 1.26px) 0 0 / 593px 593px,
+        radial-gradient(circle at 345px 413px, #a4b9be47 0 0.57px, transparent 0.91px) 0 0 / 593px 593px,
+        radial-gradient(circle at 549px 324px, #9cdece60 0 0.61px, transparent 0.95px) 0 0 / 593px 593px,
+        radial-gradient(circle at 110px 272px, #a4b9be47 0 0.73px, transparent 1.07px) 0 0 / 593px 593px,
+        radial-gradient(circle at 146px 321px, #b2d6d53b 0 0.59px, transparent 0.93px) 0 0 / 593px 593px,
+        radial-gradient(circle at 155px 286px, #9cdece60 0 0.68px, transparent 1.02px) 0 0 / 593px 593px,
+        radial-gradient(circle at 417px 28px, #b2d6d53b 0 0.94px, transparent 1.28px) 0 0 / 593px 593px,
+        radial-gradient(circle at 396px 67px, #9cdece60 0 0.89px, transparent 1.23px) 0 0 / 593px 593px,
+        radial-gradient(circle at 193px 552px, #9cdece60 0 0.96px, transparent 1.30px) 0 0 / 593px 593px,
+        radial-gradient(circle at 581px 411px, #9cdece60 0 0.59px, transparent 0.93px) 0 0 / 593px 593px,
+        radial-gradient(circle at 573px 205px, #a4b9be47 0 0.9px, transparent 1.24px) 0 0 / 593px 593px,
+        radial-gradient(circle at 482px 218px, #edf4f673 0 0.93px, transparent 1.27px) 0 0 / 593px 593px,
+        radial-gradient(circle at 265px 373px, #b2d6d53b 0 1.38px, transparent 1.72px) 0 0 / 593px 593px,
+        radial-gradient(circle at 551px 239px, #b2d6d53b 0 1.07px, transparent 1.41px) 0 0 / 593px 593px,
+        radial-gradient(circle at 532px 101px, #a4b9be47 0 1.08px, transparent 1.42px) 0 0 / 593px 593px,
+        radial-gradient(circle at 247px 30px, #a4b9be47 0 1.24px, transparent 1.58px) 0 0 / 593px 593px,
+        radial-gradient(circle at 316px 342px, #a4b9be47 0 0.91px, transparent 1.25px) 0 0 / 769px 769px,
+        radial-gradient(circle at 516px 336px, #a4b9be47 0 0.72px, transparent 1.06px) 0 0 / 769px 769px,
+        radial-gradient(circle at 349px 299px, #9cdece60 0 0.66px, transparent 1.00px) 0 0 / 769px 769px,
+        radial-gradient(circle at 316px 49px, #edf4f673 0 0.94px, transparent 1.28px) 0 0 / 769px 769px,
+        radial-gradient(circle at 452px 647px, #a4b9be47 0 0.57px, transparent 0.91px) 0 0 / 769px 769px,
+        radial-gradient(circle at 710px 86px, #9cdece60 0 0.66px, transparent 1.00px) 0 0 / 769px 769px,
+        radial-gradient(circle at 602px 190px, #a4b9be47 0 0.96px, transparent 1.30px) 0 0 / 769px 769px,
+        radial-gradient(circle at 738px 664px, #9cdece60 0 0.91px, transparent 1.25px) 0 0 / 769px 769px,
+        radial-gradient(circle at 651px 194px, #9cdece60 0 0.9px, transparent 1.24px) 0 0 / 769px 769px,
+        radial-gradient(circle at 61px 418px, #a4b9be47 0 0.9px, transparent 1.24px) 0 0 / 769px 769px,
+        radial-gradient(circle at 366px 595px, #edf4f673 0 1.24px, transparent 1.58px) 0 0 / 769px 769px,
+        radial-gradient(circle at 706px 599px, #edf4f673 0 1.35px, transparent 1.69px) 0 0 / 769px 769px,
+        #0b0d10;
+}
 [data-testid="stMainBlockContainer"] { padding-top: 3.25rem; }
 [data-testid="stHeader"] { background: transparent; }
 .st-key-orbital_hero {
@@ -146,71 +209,6 @@ LANDING_STYLE = """
     font-weight: 650;
 }
 .st-key-orbital_hero button p { font-weight: inherit; }
-.bbb-features-heading { max-width: 48rem; }
-.bbb-features-heading h2 { padding: 0; margin: 0 0 .5rem; font-size: clamp(1.45rem, 3vw, 2.15rem); }
-.bbb-features-heading p, .bbb-feature p { color: #becac8; line-height: 1.55; }
-.bbb-feature {
-    box-sizing: border-box;
-    min-height: 12rem;
-    padding: 1.25rem;
-    border: 1px solid #2a393b;
-    border-radius: .95rem;
-    background: linear-gradient(145deg, #172022, #101517 70%);
-    transition: border-color .2s ease;
-}
-.bbb-feature h3 { margin: 0 0 .45rem; padding: 0; color: #f1f7f6; font-size: 1.12rem; }
-.bbb-feature p { margin: 0; font-size: .91rem; }
-.bbb-feature:focus-visible { outline: 2px solid #84d8c9; outline-offset: 3px; }
-.bbb-feature-details {
-    display: grid;
-    grid-template-rows: 0fr;
-    visibility: hidden;
-    opacity: 0;
-    transition: none;
-}
-.bbb-feature-details > div { overflow: hidden; }
-.bbb-feature-details p { padding-top: .7rem; }
-.bbb-feature:has(.bbb-feature-art:hover) .bbb-feature-details,
-.bbb-feature:focus-visible .bbb-feature-details {
-    grid-template-rows: 1fr;
-    visibility: visible;
-    opacity: 1;
-    transition: grid-template-rows .19s ease, opacity .15s ease;
-}
-@media (hover: none) {
-    .bbb-feature-details { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .bbb-feature, .bbb-feature .bbb-feature-details, .bbb-feature-art span { transition: none !important; }
-}
-.bbb-feature-art {
-    position: relative;
-    height: 4.6rem;
-    margin-bottom: 1rem;
-    border-bottom: 1px solid #263b3a;
-    color: #a4e9db;
-}
-.bbb-feature-art span {
-    position: absolute;
-    display: block;
-    border: 1px solid currentColor;
-    background: #22413d;
-    transition: transform .36s ease;
-}
-.bbb-file span { width: 2.4rem; height: 2.9rem; border-radius: .35rem; left: 1rem; top: .25rem; }
-.bbb-file span + span { left: 1.9rem; top: .65rem; background: repeating-linear-gradient(#24413e 0 .45rem, #5e9e92 .45rem .51rem); }
-.bbb-bars span { bottom: .55rem; left: 1rem; width: .75rem; height: 1.45rem; border-radius: .25rem; transform-origin: bottom; }
-.bbb-bars span:nth-child(2) { left: 2rem; height: 2.35rem; }
-.bbb-bars span:nth-child(3) { left: 3rem; height: 3.1rem; }
-.bbb-chat span { left: .8rem; top: .25rem; width: 3.5rem; height: 1.65rem; border-radius: .55rem .55rem .55rem .1rem; }
-.bbb-chat span + span { left: 2rem; top: 1.5rem; background: #284743; border-radius: .55rem .55rem .1rem .55rem; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .bbb-feature:has(.bbb-feature-art:hover) { border-color: #68a69c; }
-    .bbb-feature:has(.bbb-feature-art:hover) .bbb-file span + span { transform: translate(.35rem, -.25rem); }
-    .bbb-feature:has(.bbb-feature-art:hover) .bbb-bars span { transform: scaleY(1.18); }
-    .bbb-feature:has(.bbb-feature-art:hover) .bbb-bars span:nth-child(2) { transform: scaleY(.82); }
-    .bbb-feature:has(.bbb-feature-art:hover) .bbb-chat span + span { transform: translate(.3rem, .3rem); }
-}
 </style>
 """
 
@@ -237,14 +235,10 @@ NEBULA_CSS = """
 }
 """
 
-NEBULA_JS = r"""
-export default function ({ parentElement }) {
-    const canvas = parentElement.querySelector(".bbb-nebula-canvas");
-    const host = parentElement.host || parentElement;
-    const hero = host.closest(".st-key-orbital_hero");
-    const layer = host.closest(".st-key-hero_nebula_layer");
-    const surface = hero?.closest('[data-testid="stMain"]') || hero;
-    if (!canvas || !hero || !layer) return;
+NEBULA_RENDERER_JS = r"""
+function mountNebula({canvas, layer, surface, hero = null}) {
+    if (!canvas || !surface || !layer) return;
+    const isHero = Boolean(hero);
     const context = canvas.getContext("2d");
     if (!context) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -258,9 +252,10 @@ export default function ({ parentElement }) {
     };
     const bell = () => random() + random() + random() + random() - 2;
 
-    for (let i = 0; i < 7200; i++) {
-        const star = i < 860;
-        const outer = i >= 5450;
+    const particleCount = isHero ? 7200 : 2400;
+    for (let i = 0; i < particleCount; i++) {
+        const star = i < particleCount * .12;
+        const outer = i >= particleCount * .76;
         const x = star ? random() - .5 : outer ? .26 + random() * .237 : bell() * .37 + .105;
         const strand = Math.floor(random() * 15);
         const angle = strand * .68;
@@ -289,7 +284,11 @@ export default function ({ parentElement }) {
     let strength = 0;
     let hovering = false;
     let frame = 0;
+    let visible = typeof IntersectionObserver !== "function";
+    let elapsed = 0;
+    let lastPaint = null;
     let fogReady = false;
+    const paintInterval = isHero ? 24 : 32;
 
     const fog = document.createElement("canvas");
     const fogContext = fog.getContext("2d");
@@ -316,7 +315,7 @@ export default function ({ parentElement }) {
     // Build the silver and teal cloud once per layout size.
     function buildFog() {
         if (!fogContext) return;
-        const w = Math.max(1, Math.min(460, Math.round(width)));
+        const w = Math.max(1, Math.min(isHero ? 460 : 320, Math.round(width)));
         const h = Math.max(1, Math.min(235, Math.round(height * w / width)));
         if (fog.width === w && fog.height === h && fogReady) return;
         fog.width = w;
@@ -358,13 +357,13 @@ export default function ({ parentElement }) {
         fogReady = true;
     }
 
-    function traceRibbons(time, tilt) {
+    function traceRibbons(time, tilt, energy) {
         for (let layer = 0; layer < 6; layer++) {
             context.beginPath();
             for (let point = 0; point <= 64; point++) {
                 const u = point / 64;
                 const envelope = Math.sin(Math.PI * u);
-                const drift = Math.sin(time * .0012 - u * 8 + layer * .65) * .038 * strength;
+                const drift = Math.sin(time * .0012 - u * 8 + layer * .65) * .038 * energy;
                 const v = .72 - .43 * u + (layer - 2.5) * .035
                           + Math.sin(u * 9 + layer * .46) * .095
                           + (tilt + drift) * envelope;
@@ -377,42 +376,51 @@ export default function ({ parentElement }) {
         }
     }
 
-    function draw(time) {
+    function draw(time, moving = true) {
         context.clearRect(0, 0, width, height);
+        const idle = moving ? .8 : 0;
+        const energy = Math.max(idle, strength);
         const lean = strength * (pointerX / width - .5);
         const tilt = strength * (pointerY / height - .5) * .115;
-        const cloudX = lean * width * .036 + Math.sin(time * .0009) * strength * scale * .022;
-        const cloudY = tilt * height * .25 + Math.cos(time * .0008) * strength * scale * .024;
+        const cloudX = lean * width * .036 + Math.sin(time * .0009) * energy * scale * .035;
+        const cloudY = tilt * height * .25 + Math.cos(time * .0008) * energy * scale * .033;
         if (fogReady) context.drawImage(fog, cloudX, cloudY, width, height);
-        traceRibbons(time, tilt);
+        traceRibbons(time, tilt, energy);
         const reach = Math.min(58, scale * .145);
         const reachSquared = reach * reach;
         const bend = 1.28 + Math.sin(time * .003) * .35;
+        // Move the same small vortex across the ribbon when the cursor is away.
+        const wakeX = width * (.53 + Math.sin(time * .00044) * .31);
+        const wakeY = height * (.48 + Math.sin(time * .00073) * .15);
+        const vortexX = lerp(wakeX, pointerX, strength);
+        const vortexY = lerp(wakeY, pointerY, strength);
+        const vortexBend = bend * lerp(idle * .63, 1, strength);
         const step = width < 590 ? 2 : 1;
+        const sizeScale = Math.min(1.4, Math.max(.65, scale / 390));
         groups.forEach((particles, index) => {
             context.beginPath();
             for (let i = 0; i < particles.length; i += step) {
                 const particle = particles[i];
                 let x = width * .5 + particle.x * width;
                 let y = height * .5 + particle.y * height;
-                if (strength > 0) {
+                if (energy > 0) {
                     if (!particle.star) {
-                        x += cloudX * .4;
-                        y += cloudY * .55 + Math.sin(particle.x * 11 - time * .002) * strength * scale * .012;
+                        x += cloudX * .44 + Math.cos(particle.y * 16 + time * .0015) * energy * scale * .009;
+                        y += cloudY * .55 + Math.sin(particle.x * 11 - time * .002) * energy * scale * .019;
                     }
-                    const dx = x - pointerX;
-                    const dy = y - pointerY;
+                    const dx = x - vortexX;
+                    const dy = y - vortexY;
                     const distanceSquared = dx * dx + dy * dy;
                     if (distanceSquared < reachSquared) {
                         const falloff = smooth(1 - Math.sqrt(distanceSquared) / reach);
-                        const rotation = bend * strength * falloff * (particle.star ? .42 : 1);
+                        const rotation = vortexBend * falloff * (particle.star ? .42 : 1);
                         const sine = Math.sin(rotation);
                         const cosine = Math.cos(rotation);
-                        x = pointerX + dx * cosine - dy * sine;
-                        y = pointerY + dx * sine + dy * cosine;
+                        x = vortexX + dx * cosine - dy * sine;
+                        y = vortexY + dx * sine + dy * cosine;
                     }
                 }
-                const size = particle.size * Math.min(1.4, Math.max(.65, scale / 390));
+                const size = particle.size * sizeScale;
                 context.rect(x, y, size, size);
                 if (index === 4 && particle.star && size > 1) {
                     context.rect(x - size, y + size * .38, size * 3, .42);
@@ -426,37 +434,65 @@ export default function ({ parentElement }) {
 
     function animate(time) {
         frame = 0;
-        if (motion.matches) {
-            strength = 0;
-            draw(time);
+        if (!visible || document.hidden || motion.matches || !scale) return;
+        if (lastPaint === null || time - lastPaint >= paintInterval) {
+            const delta = lastPaint === null ? paintInterval : Math.min(60, time - lastPaint);
+            lastPaint = time;
+            elapsed += delta;
+            const ease = 1 - Math.exp(-delta / 84);
+            pointerX += (targetX - pointerX) * ease;
+            pointerY += (targetY - pointerY) * ease;
+            strength += ((hovering ? 1 : 0) - strength) * ease;
+            if (!hovering && strength < .002) strength = 0;
+            draw(elapsed);
+        }
+        frame = requestAnimationFrame(animate);
+    }
+
+    function updatePlayback() {
+        if (!visible || document.hidden || motion.matches || !scale) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            lastPaint = null;
+            if (visible && !document.hidden && motion.matches && scale) {
+                buildFog();
+                draw(0, false);
+            }
             return;
         }
-        pointerX += (targetX - pointerX) * .2;
-        pointerY += (targetY - pointerY) * .2;
-        strength += ((hovering ? 1 : 0) - strength) * .18;
-        if (!hovering && strength < .002) strength = 0;
-        draw(time);
-        if (hovering || strength > 0) frame = requestAnimationFrame(animate);
+        buildFog();
+        if (!frame) {
+            draw(elapsed);
+            frame = requestAnimationFrame(animate);
+        }
     }
 
     function resize() {
-        const heroRect = hero.getBoundingClientRect();
-        const viewport = surface.getBoundingClientRect();
-        layer.style.left = (viewport.left - heroRect.left - hero.clientLeft) + "px";
-        layer.style.width = (surface.clientWidth || viewport.width) + "px";
+        if (hero) {
+            const heroRect = hero.getBoundingClientRect();
+            const viewport = surface.getBoundingClientRect();
+            layer.style.left = (viewport.left - heroRect.left - hero.clientLeft) + "px";
+            layer.style.width = (surface.clientWidth || viewport.width) + "px";
+        }
         const rect = layer.getBoundingClientRect();
         width = rect.width;
         height = rect.height;
         scale = Math.min(width, height);
-        if (!scale) return;
-        const dpi = Math.min(window.devicePixelRatio || 1, 1.5);
+        if (!scale) {
+            updatePlayback();
+            return;
+        }
+        const dpi = Math.min(window.devicePixelRatio || 1, isHero ? 1.5 : 1.25);
         canvas.style.width = width + "px";
         canvas.style.height = height + "px";
         canvas.width = Math.round(width * dpi);
         canvas.height = Math.round(height * dpi);
         context.setTransform(dpi, 0, 0, dpi, 0, 0);
-        buildFog();
-        draw(0);
+        if (visible && !document.hidden && frame) {
+            buildFog();
+            draw(elapsed);
+        }
+        updatePlayback();
     }
 
     function move(event) {
@@ -473,36 +509,62 @@ export default function ({ parentElement }) {
             pointerY = targetY;
         }
         hovering = true;
-        if (!frame) frame = requestAnimationFrame(animate);
     }
 
     function leave() { hovering = false; }
 
     function updateMotion() {
-        if (!motion.matches) return;
-        hovering = false;
-        strength = 0;
-        cancelAnimationFrame(frame);
-        frame = 0;
-        draw(0);
+        if (motion.matches) {
+            hovering = false;
+            strength = 0;
+        }
+        updatePlayback();
     }
 
-    const observer = new ResizeObserver(resize);
-    observer.observe(hero);
-    if (surface !== hero) observer.observe(surface);
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(hero || surface);
+    if (hero && surface !== hero) resizeObserver.observe(surface);
+    const viewObserver = typeof IntersectionObserver === "function"
+        ? new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            if (!visible) {
+                hovering = false;
+                strength = 0;
+            }
+            updatePlayback();
+        })
+        : null;
+    viewObserver?.observe(layer);
     resize();
     surface.addEventListener("pointermove", move);
     surface.addEventListener("pointerleave", leave);
     surface.addEventListener("pointercancel", leave);
     motion.addEventListener("change", updateMotion);
+    document.addEventListener("visibilitychange", updatePlayback);
     return () => {
-        observer.disconnect();
+        viewObserver?.disconnect();
+        resizeObserver.disconnect();
         cancelAnimationFrame(frame);
         surface.removeEventListener("pointermove", move);
         surface.removeEventListener("pointerleave", leave);
         surface.removeEventListener("pointercancel", leave);
         motion.removeEventListener("change", updateMotion);
+        document.removeEventListener("visibilitychange", updatePlayback);
     };
+}
+"""
+
+NEBULA_JS = NEBULA_RENDERER_JS + r"""
+export default function ({ parentElement }) {
+    const host = parentElement.host || parentElement;
+    const hero = host.closest(".st-key-orbital_hero");
+    if (!hero) return;
+    return mountNebula({
+        canvas: parentElement.querySelector(".bbb-nebula-canvas"),
+        hero,
+        layer: host.closest(".st-key-hero_nebula_layer"),
+        surface: hero.closest('[data-testid="stMain"]') || hero,
+    });
 }
 """
 
@@ -531,7 +593,10 @@ def load_analysis(ticker, filing):
         analysis = load(f"{ticker}_analysis.json")
     except FileNotFoundError:
         return None
-    if filing["accession_number"] != analysis["accession_number"]:
+    except (OSError, ValueError):
+        st.warning(f"{ticker}'s written brief could not be read.")
+        return None
+    if not isinstance(analysis, dict) or filing["accession_number"] != analysis.get("accession_number"):
         st.warning(f"{ticker}'s written brief is for a different filing and is temporarily unavailable.")
         return None
     return analysis
@@ -553,8 +618,15 @@ def company_label(ticker):
     return f"{KNOWN_NAMES[ticker]} · {ticker}" if ticker in KNOWN_NAMES else ticker
 
 
-def billions(value):
-    return "N/A" if value is None else f"${value / 1e9:,.1f}B"
+def compact_usd(value):
+    if value is None:
+        return "N/A"
+    sign = "-" if value < 0 else ""
+    amount = abs(value)
+    for scale, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if amount >= scale:
+            return f"{sign}${amount / scale:,.1f}{suffix}"
+    return f"{sign}${amount:,.2f}" if 0 < amount < 1 else f"{sign}${amount:,.0f}"
 
 
 def percent(value):
@@ -624,12 +696,12 @@ export default function ({ parentElement, data }) {
     panel.dataset.signature = data.signature;
     panel.replaceChildren();
     const money = new Intl.NumberFormat("en-US", {
-        style: "currency", currency: "USD", minimumFractionDigits: 1, maximumFractionDigits: 1,
+        style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2,
     });
     const ratio = new Intl.NumberFormat("en-US", {
         style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1,
     });
-    const display = (value, isRatio) => isRatio ? ratio.format(value) : money.format(value / 1e9) + "B";
+    const display = (value, isRatio) => isRatio ? ratio.format(value) : money.format(value);
     const append = (parent, tag, text, className = "") => {
         const element = document.createElement(tag);
         element.textContent = text;
@@ -701,11 +773,21 @@ def read_cashflow_index(path, modified, size):
     by_accession = {}
     by_ticker = {}
     with path.open(encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            accession = ACCESSION_PATTERN.search(row["sec_filing_url"])
-            if accession:
-                by_accession[accession[0]] = row
-                by_ticker.setdefault(row["ticker"], []).append(row)
+        reader = csv.DictReader(handle)
+        required = {"ticker", "fiscal_year_end", "sec_filing_url"}
+        required.update(column for _, column in CASHFLOW_METRICS.values())
+        if not required.issubset(reader.fieldnames or ()):
+            return by_accession, by_ticker
+        for row in reader:
+            accession = ACCESSION_PATTERN.search(row["sec_filing_url"] or "")
+            if not accession or not row["ticker"]:
+                continue
+            try:
+                date.fromisoformat(row["fiscal_year_end"] or "")
+            except ValueError:
+                continue
+            by_accession[accession[0]] = row
+            by_ticker.setdefault(row["ticker"], []).append(row)
     return by_accession, by_ticker
 
 
@@ -714,9 +796,11 @@ def cashflow_index():
         path = DATA_DIR / name
         try:
             stat = path.stat()
-        except FileNotFoundError:
+            index = read_cashflow_index(path, stat.st_mtime_ns, stat.st_size)
+        except (OSError, UnicodeError, csv.Error):
             continue
-        return read_cashflow_index(path, stat.st_mtime_ns, stat.st_size)
+        if index[0]:
+            return index
     return {}, {}
 
 
@@ -730,11 +814,17 @@ def cashflow_record(filing):
 def cashflow_values(row):
     if not row:
         return {}
-    return {
-        key: (float(row[column]) / (100 if key in RATIO_KEYS else 1)
-              if row[column] else None)
-        for key, column in CASHFLOW_METRICS.values()
-    }
+    values = {}
+    for key, column in CASHFLOW_METRICS.values():
+        try:
+            value = float(row[column] or "")
+        except ValueError:
+            value = None
+        if value is not None and isfinite(value):
+            values[key] = value / (100 if key in RATIO_KEYS else 1)
+        else:
+            values[key] = None
+    return values
 
 
 def enrich_cashflow_history(history):
@@ -764,10 +854,15 @@ def cashflow_metric_changes(filing, metric):
     row = cashflow_record(filing)
     if not row:
         return None, None, None
-    prior = cashflow_values(prior_cashflow_record(row)).get(metric)
+    previous_row = prior_cashflow_record(row)
+    prior = cashflow_values(previous_row).get(metric)
     current = cashflow_values(row).get(metric)
+    matching_basis = previous_row is not None and (
+        metric == "operating_cash_flow"
+        or row.get("capex_basis") == previous_row.get("capex_basis")
+    )
     change = None
-    if current is not None and prior is not None:
+    if current is not None and prior is not None and matching_basis:
         if metric in RATIO_KEYS:
             change = current - prior
         elif prior > 0:
@@ -801,7 +896,7 @@ def show_financials(filing):
             "signature": f"{filing['company']}:{filing['accession_number']}",
             "metrics": [
                 {"label": label, "value": value, "delta": delta, "help": help_text, "ratio": is_ratio,
-                 "final": percent(value) if is_ratio else billions(value)}
+                 "final": percent(value) if is_ratio else compact_usd(value)}
                 for label, value, delta, help_text, is_ratio in cards
             ],
         },
@@ -984,15 +1079,14 @@ def cached_annual_trends(cik):
 
 def show_trend_chart(history, metric, label):
     ratio = metric in RATIO_KEYS
-    scale = 1 if ratio else 1e9
-    value_format = ".1%" if ratio else ",.2f"
+    value_format = ".1%" if ratio else "$,.3~s"
     segments, rows = 0, []
     for year in history:
         value = year["values"].get(metric)
         if value is None:
             segments += 1
             continue
-        rows.append({"period": year["period"], "value": value / scale, "segment": segments})
+        rows.append({"period": year["period"], "value": value, "segment": segments})
     if not rows:
         st.info("This metric is unavailable in the annual filing data.")
         return
@@ -1003,11 +1097,11 @@ def show_trend_chart(history, metric, label):
             x=alt.X("period:O", title="Fiscal year ended",
                     scale=alt.Scale(domain=[year["period"] for year in history]),
                     axis=alt.Axis(labelAngle=0)),
-            y=alt.Y("value:Q", title=label if ratio else f"{label} · USD billions",
+            y=alt.Y("value:Q", title=label if ratio else f"{label} · USD",
                     scale=alt.Scale(zero=False), axis=alt.Axis(format=value_format)),
             detail="segment:N",
             tooltip=[alt.Tooltip("period:O", title="Fiscal year ended"),
-                     alt.Tooltip("value:Q", title=label if ratio else f"{label} · USD billions",
+                     alt.Tooltip("value:Q", title=label if ratio else f"{label} · USD",
                                  format=value_format)],
         )
         .properties(height=260)
@@ -1046,7 +1140,11 @@ def read_saved_trends(cik):
 
 
 def load_trend_history(cik):
-    history = read_saved_trends(cik)
+    try:
+        history = read_saved_trends(cik)
+    except sqlite3.Error:
+        st.warning("The saved Trends database could not be read. Trying the SEC lookup.")
+        history = []
     if history:
         return history, "Saved SEC history"
     return cached_annual_trends(cik), "Live SEC lookup"
@@ -1059,9 +1157,6 @@ def show_trends(cik):
                 history, origin = load_trend_history(cik)
         except (SECSearchBusy, ValueError) as exc:
             st.info(str(exc))
-            return
-        except sqlite3.Error:
-            st.warning("The saved SEC database could not be read. Check data/trends_all.sqlite.")
             return
         except (OSError, KeyError, TypeError):
             st.warning("The annual history lookup could not finish. Try again shortly.")
@@ -1080,7 +1175,7 @@ def show_trends(cik):
             record = {"Fiscal year ended": annual["period"], "Filing date": annual["filed"]}
             for label, key in options.items():
                 value = annual["values"].get(key)
-                record[label] = percent(value) if key in RATIO_KEYS else billions(value)
+                record[label] = percent(value) if key in RATIO_KEYS else compact_usd(value)
             record["SEC filing"] = annual["source"]
             table.append(record)
         st.dataframe(
@@ -1386,8 +1481,8 @@ def show_search():
     try:
         directory = load_index()
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
-        st.warning("The SEC company directory is temporarily unavailable.")
-        return
+        directory = tuple((ticker, KNOWN_NAMES.get(ticker, ticker), "") for ticker in tickers)
+        st.warning("The SEC directory is temporarily unavailable. Featured companies are still available.")
 
     match = select_search_company(directory)
     if match is None:
@@ -1415,7 +1510,9 @@ def show_search():
     with profile:
         show_company_profile(ticker, company, filing, featured)
 
-    show_trends(cik)
+    trend_cik = cik or (filing or {}).get("cik")
+    if trend_cik:
+        show_trends(str(trend_cik).zfill(10))
     if featured and filing:
         show_company(featured, filing)
 
@@ -1755,8 +1852,22 @@ export default function ({ data, parentElement }) {
                 : "Capital spending can reflect expansion or the cost of maintaining existing capacity. " +
                   "Check how the spending translates into free cash flow.";
         }
-        const watch = "In the next filing for " + symbol + ", check " + forwardCheck[active] +
+        let watch = "In the next filing for " + symbol + ", check " + forwardCheck[active] +
             (active === "Capital expenditures" ? "." : ". That will help assess whether the current lead is durable.");
+        if (tied.length > 1) {
+            const compared = tied.map(({company}) => company.ticker).join(", ");
+            const measured = tied.filter(({company}) => Number.isFinite(company.values[companion]));
+            const figures = measured.map(({company}) =>
+                company.ticker + " (" + format(company.values[companion], companionKind) + ")"
+            );
+            context = figures.length >= 2
+                ? companion + " adds context for the tied companies: " + figures.join(", ") + "."
+                : "Check " + companion.toLowerCase() + " alongside " + active.toLowerCase() +
+                  " when additional figures are available.";
+            watch = "In the next filings for " + compared + ", check whether their " +
+                active.toLowerCase() + " figures diverge and whether " + companion.toLowerCase() +
+                " helps explain the difference.";
+        }
         add(analysisList, "li", "", lead + missing);
         add(analysisList, "li", "", context + dates);
         add(analysisList, "li", "", watch);
@@ -1937,6 +2048,8 @@ def show_comparison():
         else:
             with st.spinner("Loading annual financials…"):
                 for ticker, cik in external.items():
+                    if cik in live:
+                        continue
                     try:
                         live[cik] = cached_sec_financials(cik, _allow_wait=True)
                     except SECSearchBusy as exc:
@@ -1951,7 +2064,10 @@ def show_comparison():
     filings = {}
     for ticker, _, cik in selected:
         if featured[ticker]:
-            filings[ticker] = load(f"{featured[ticker]}.json")
+            try:
+                filings[ticker] = load(f"{featured[ticker]}.json")
+            except (OSError, ValueError):
+                st.warning(f"{ticker}: Saved annual financials could not be read.")
         elif cik in live:
             filings[ticker] = live[cik]
     pending = [ticker for ticker in external if ticker not in filings]
@@ -1976,7 +2092,7 @@ def show_comparison():
                 values = [filing["period_of_report"]]
                 for name in metric_names:
                     raw, _, unit = comparison_value(filing, name)
-                    values.append(percent(raw) if unit == "%" else billions(raw))
+                    values.append(percent(raw) if unit == "%" else compact_usd(raw))
                 table[ticker] = values
             st.dataframe(table, hide_index=True, width="stretch")
     st.caption("Companies may report over different fiscal years. Check the dates and filings before comparing.")
@@ -2287,6 +2403,688 @@ def show_assistant():
     st.session_state["assistant_turns"] = (turns + [(company_id, question, answer, source, metrics)])[-24:]
 
 
+# Fixed filing samples allow the homepage tour to run without network requests.
+ARCHIVE_SAMPLES = {'AAPL': {'years': [{'end': '2022-09-24',
+                     'revenue': 394328000000,
+                     'cash': 111443000000,
+                     'margin': 28.2615,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.htm'},
+                    {'end': '2023-09-30',
+                     'revenue': 383285000000,
+                     'cash': 99584000000,
+                     'margin': 25.98171,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.htm'},
+                    {'end': '2024-09-28',
+                     'revenue': 391035000000,
+                     'cash': 108807000000,
+                     'margin': 27.82539,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.htm'},
+                    {'end': '2025-09-27',
+                     'revenue': 416161000000,
+                     'cash': 98767000000,
+                     'margin': 23.73288,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.htm'},
+                    {'end': '2026-09-26',
+                     'revenue': 478834000000,
+                     'cash': 136056000000,
+                     'margin': 28.41402,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm'}]},
+ 'MSFT': {'years': [{'end': '2022-06-30',
+                     'revenue': 198270000000,
+                     'cash': 65149000000,
+                     'margin': 32.85873,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/789019/000156459022026876/0001564590-22-026876-index.htm'},
+                    {'end': '2023-06-30',
+                     'revenue': 211915000000,
+                     'cash': 59475000000,
+                     'margin': 28.0655,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/0000950170-23-035122-index.htm'},
+                    {'end': '2024-06-30',
+                     'revenue': 245122000000,
+                     'cash': 74071000000,
+                     'margin': 30.21801,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/0000950170-24-087843-index.htm'},
+                    {'end': '2025-06-30',
+                     'revenue': 281724000000,
+                     'cash': 71611000000,
+                     'margin': 25.41885,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/0000950170-25-100235-index.htm'},
+                    {'end': '2026-06-30',
+                     'revenue': 331839000000,
+                     'cash': 66987000000,
+                     'margin': 20.1866,
+                     'source': 'https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm'}]}}
+
+ARCHIVE_HTML = """
+<section class="archive" aria-label="BullBearBrief filing archive">
+  <div class="archive-stars" aria-hidden="true"><canvas></canvas></div>
+  <header class="archive-heading">
+    <h2>Explore the filing archive</h2>
+    <p>Open a folder to see how BullBearBrief turns SEC filings into company financials, comparisons, and answers.</p>
+  </header>
+  <div class="archive-layout">
+    <div class="archive-scene">
+      <canvas class="archive-orbit archive-orbit-far" aria-hidden="true"></canvas>
+      <div class="archive-model" role="group" aria-label="Choose a folder">
+        <div class="archive-tray" aria-hidden="true">
+          <div class="tray-floor"></div>
+          <div class="tray-back"></div>
+          <div class="tray-side tray-left"></div>
+          <div class="tray-side tray-right"></div>
+        </div>
+        <button class="archive-folder folder-find" type="button" data-folder="find"
+                aria-pressed="true" aria-controls="archive-find">
+          <span class="folder-paper" aria-hidden="true"></span>
+          <span class="folder-face"><span class="folder-name">Find</span><span class="folder-mark" aria-hidden="true">↗</span></span>
+        </button>
+        <button class="archive-folder folder-compare" type="button" data-folder="compare"
+                aria-pressed="false" aria-controls="archive-compare">
+          <span class="folder-paper" aria-hidden="true"></span>
+          <span class="folder-face"><span class="folder-name">Compare</span><span class="folder-mark" aria-hidden="true">↗</span></span>
+        </button>
+        <button class="archive-folder folder-assistant" type="button" data-folder="assistant"
+                aria-pressed="false" aria-controls="archive-assistant">
+          <span class="folder-paper" aria-hidden="true"></span>
+          <span class="folder-face"><span class="folder-name">Ask</span><span class="folder-mark" aria-hidden="true">↗</span></span>
+        </button>
+        <div class="tray-front" aria-hidden="true"><span></span><i></i><span></span></div>
+      </div>
+      <canvas class="archive-orbit archive-orbit-near" aria-hidden="true"></canvas>
+    </div>
+    <div class="archive-readout">
+      <section id="archive-find" data-pane="find" aria-labelledby="archive-find-heading">
+        <h3 id="archive-find-heading">Find a Company</h3>
+        <p>Search by company name or ticker to see annual financials, five-year trends, and source filings.</p>
+        <label class="archive-field">Sample company
+          <select class="archive-company">
+            <option value="AAPL">Apple · AAPL</option>
+            <option value="MSFT">Microsoft · MSFT</option>
+          </select>
+        </label>
+        <div class="archive-snapshot" aria-live="polite">
+          <div><span>Revenue</span><strong data-value="revenue"></strong></div>
+          <div><span>Free cash flow</span><strong data-value="cash"></strong></div>
+        </div>
+        <div class="archive-chart-label">Five-year revenue</div>
+        <ul class="archive-history" aria-label="Five-year revenue"></ul>
+        <div class="archive-links">
+          <a class="archive-cta" href="./find">Open Find a Company <span aria-hidden="true">↗</span></a>
+          <a class="archive-source" data-source="find">Sample SEC filing</a>
+        </div>
+      </section>
+      <section id="archive-compare" data-pane="compare" aria-labelledby="archive-compare-heading" hidden>
+        <h3 id="archive-compare-heading">Compare Companies</h3>
+        <p>Compare up to four companies. Switch metrics to see how their results differ.</p>
+        <div class="archive-metrics" role="group" aria-label="Sample comparison metric">
+          <button type="button" data-metric="revenue" aria-pressed="true">Revenue</button>
+          <button type="button" data-metric="margin" aria-pressed="false">Free cash flow margin</button>
+        </div>
+        <div class="archive-bars">
+          <div data-bar="AAPL"><div><span>Apple</span><strong></strong></div><div class="archive-track" aria-hidden="true"><i></i></div></div>
+          <div data-bar="MSFT"><div><span>Microsoft</span><strong></strong></div><div class="archive-track" aria-hidden="true"><i></i></div></div>
+        </div>
+        <p class="archive-context" aria-live="polite"></p>
+        <div class="archive-links">
+          <a class="archive-cta" href="./compare">Open Compare Companies <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+      <section id="archive-assistant" data-pane="assistant" aria-labelledby="archive-assistant-heading" hidden>
+        <h3 id="archive-assistant-heading">AI Assistant</h3>
+        <p>Pick a company and ask about annual financials. Supported answers include a source filing.</p>
+        <button class="archive-question" type="button" aria-expanded="false" aria-controls="archive-answer">
+          <span>How did Microsoft’s free cash flow change?</span><span aria-hidden="true">↗</span>
+        </button>
+        <div class="archive-answer" id="archive-answer" hidden>
+          <p></p><a class="archive-source" data-source="assistant">Sample SEC filing</a>
+        </div>
+        <div class="archive-links">
+          <a class="archive-cta" href="./assistant">Open AI Assistant <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+"""
+
+ARCHIVE_CSS = """
+.archive {
+    --ink: #f0f7f6;
+    --muted: #bacbc9;
+    --metal-edge: #53716f;
+    --teal: #a4e8da;
+    --panel: #121b20;
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    color: var(--ink);
+    color-scheme: dark;
+    margin: .8rem 0 2rem;
+    padding: clamp(1rem, 4vw, 3.25rem);
+    border-radius: 1.15rem;
+    background:
+        radial-gradient(ellipse at 8% 68%, #21403f 0%, transparent 57%),
+        radial-gradient(ellipse at 65% 5%, #243334 0%, transparent 46%),
+        #0e1418;
+    border: 1px solid #34494c;
+}
+.archive [hidden] { display: none !important; }
+.archive *, .archive *::before, .archive *::after { box-sizing: border-box; }
+.archive p { margin: 0; color: var(--muted); line-height: 1.55; }
+.archive-heading { position: relative; max-width: 41rem; }
+.archive-heading h2 {
+    margin: 0 0 .5rem; padding: 0;
+    font-size: clamp(1.55rem, 3.2vw, 2.65rem); line-height: 1.08; letter-spacing: -.035em;
+}
+.archive-stars {
+    position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    border-radius: inherit;
+}
+.archive-stars::before,
+.archive-stars::after {
+    content: ""; position: absolute; left: -14%; top: 44%; width: 82%; height: 25%;
+    border: 1px solid #a5c2c12b; border-radius: 50%;
+    transform: rotate(-14deg); box-shadow: 0 0 24px #4a9b8f40, inset 0 0 32px #80d6c629;
+}
+.archive-stars::after { top: 39%; height: 32%; transform: rotate(-9deg); opacity: .54; }
+.archive-stars canvas {
+    position: absolute; inset: 0; display: block; opacity: .54; pointer-events: none;
+    mask-image: linear-gradient(to right, #000 32%, #0009 65%, transparent 100%);
+}
+@media (max-width: 680px) {
+    .archive-stars canvas {
+        opacity: .46;
+        mask-image: linear-gradient(to bottom, #000 0%, #000c 52%, transparent 100%);
+    }
+}
+.archive-layout {
+    position: relative; display: grid; align-items: center; gap: clamp(1rem, 3vw, 2rem);
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
+    margin-top: 1.3rem;
+}
+.archive-scene {
+    position: relative; min-width: 0; min-height: 21rem; perspective: 850px;
+    display: grid; place-items: center;
+    --pitch: 0deg; --yaw: 0deg;
+}
+.archive-scene::before {
+    content: ""; position: absolute; width: 92%; height: 3.5rem; bottom: 9%;
+    border-radius: 50%; background: #010507ad; filter: blur(20px); pointer-events: none;
+}
+.archive-orbit {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.archive-orbit-far { z-index: 0; }
+.archive-orbit-near { z-index: 2; }
+.archive-model {
+    width: min(100%, 29rem); height: 17rem; position: relative; z-index: 1;
+    transform-style: preserve-3d;
+    transform: rotateX(calc(8deg + var(--pitch))) rotateY(calc(-13deg + var(--yaw)));
+    transition: transform .38s cubic-bezier(.18,.7,.24,1);
+}
+.archive[data-entry="waiting"] .archive-model {
+    transform: translateY(.8rem) rotateX(12deg) rotateY(-18deg);
+}
+.archive-tray {
+    position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d;
+}
+.tray-floor, .tray-back, .tray-side, .tray-front {
+    position: absolute; border: 1px solid var(--metal-edge); border-radius: .45rem;
+    background: repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 4px),
+                linear-gradient(128deg, #354448, #1d282e 47%, #10171d);
+}
+.tray-floor {
+    inset: auto 2% .3rem; height: 8rem; transform-origin: bottom;
+    transform: rotateX(69deg); box-shadow: inset 0 0 2rem #030609da;
+}
+.tray-back {
+    inset: auto 3% 2.55rem; height: 11rem; transform: translateZ(-4.8rem);
+    background-color: #263338; box-shadow: inset 0 0 .9rem #7dd4bd37;
+}
+.tray-side {
+    width: 6.5rem; height: 8.5rem; bottom: .55rem; transform-origin: left;
+    background: linear-gradient(112deg, #121b21, #28383d 71%, #1c282c);
+}
+.tray-left { left: 2%; transform: rotateY(90deg); }
+.tray-right { right: 2%; transform-origin: right; transform: rotateY(-90deg); }
+.tray-front {
+    inset: auto 2% .25rem; height: 3.85rem; transform: translateZ(2.3rem);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 .8rem; pointer-events: none; box-shadow: 0 .6rem 1.4rem #0007;
+}
+.tray-front span {
+    width: .38rem; height: .38rem; border-radius: 50%;
+    border: 1px solid #8ca5a3; background: #2e4144;
+}
+.tray-front i {
+    width: 31%; height: .56rem; border: 1px solid #568982;
+    background: #142826; border-radius: .4rem; box-shadow: 0 0 .9rem #71c2af44;
+}
+.archive-folder {
+    --depth: 0rem;
+    --rise: 0rem;
+    --pull: 0rem;
+    position: absolute; display: block; bottom: 2rem; width: 30%; height: 10.5rem;
+    padding: 0; border: 0; background: none; color: var(--ink);
+    cursor: pointer; text-align: left; touch-action: manipulation;
+    transform: translate3d(0, var(--rise), calc(var(--depth) + var(--pull))) rotateX(-9deg);
+    transform-style: preserve-3d;
+    transition: transform .4s cubic-bezier(.2,.75,.24,1);
+}
+.folder-find { left: 4%; --depth: 1rem; }
+.folder-compare { left: 35%; --depth: .25rem; bottom: 2.9rem; }
+.folder-assistant { left: 66%; --depth: -.5rem; bottom: 3.8rem; }
+.archive-folder::after {
+    content: ""; position: absolute; inset: -.25rem;
+    border-radius: .55rem; border: 2px solid transparent; pointer-events: none;
+}
+.archive-folder:focus-visible { outline: none; --rise: -.9rem; }
+.archive-folder:focus-visible::after { border-color: var(--teal); }
+.archive-folder[aria-pressed="true"] { --rise: -1.55rem; --pull: 1.5rem; }
+@media (hover: hover) {
+    .archive-folder[aria-pressed="false"]:hover { --rise: -.85rem; --pull: .55rem; }
+}
+.folder-paper {
+    position: absolute; top: .12rem; left: 8%; width: 84%; height: 80%;
+    border-radius: .23rem; border: 1px solid #d2dfd9;
+    background: repeating-linear-gradient(0deg, transparent 0 6px, #4e656b2a 6px 7px),
+                linear-gradient(105deg, #bdcdc8, #e5efeb 52%, #a7bbb5);
+    box-shadow: 1px -3px 0 #8faaa4, 2px -6px 0 #5d7975;
+    transform: translateZ(-.18rem);
+}
+.folder-face {
+    position: absolute; inset: 1.35rem 0 0; display: flex; justify-content: space-between;
+    align-items: flex-start; gap: .25rem; padding: .8rem clamp(.35rem, 1.4vw, .8rem);
+    border: 1px solid #658b86; border-radius: .32rem .5rem .5rem .5rem;
+    font-size: clamp(.75rem, 1.45vw, 1rem); font-weight: 730;
+    background: linear-gradient(155deg, #416362, #243d3c 49%, #172a2a);
+    box-shadow: inset 0 1px 0 #c3fff437, 0 .3rem 1rem #07121278;
+}
+.folder-name { overflow-wrap: anywhere; }
+.folder-mark { color: #b4ded6; font-size: .85em; }
+.archive-folder[aria-pressed="true"] .folder-face {
+    color: #f2fcfa; border-color: #b4ecdf;
+    background: linear-gradient(144deg, #527d76, #2e4e49 60%, #203535);
+    box-shadow: 0 0 1.1rem #93e7d348, inset 0 1px 0 #e6fffa60;
+}
+.archive-readout {
+    min-height: 25rem; align-self: stretch;
+    padding: clamp(.9rem, 2.65vw, 1.65rem); border: 1px solid #46605f; border-radius: .88rem;
+    background: linear-gradient(148deg, #1b292e, var(--panel) 67%); box-shadow: 0 .9rem 2.4rem #0005;
+}
+.archive-readout h3 {
+    margin: 0 0 .45rem; padding: 0;
+    font-size: clamp(1.2rem, 2.1vw, 1.55rem); letter-spacing: -.025em;
+}
+.archive-readout p, .archive-context { font-size: .89rem; }
+.archive-field {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .44rem .75rem;
+    margin: 1rem 0 .7rem; color: var(--muted); font-size: .81rem;
+}
+.archive select, .archive-metrics button, .archive-question {
+    font: inherit; color: var(--ink); background: #26363b; border: 1px solid #567371;
+    border-radius: .45rem; min-height: 2.75rem; padding: .45rem .65rem;
+}
+.archive button:focus-visible, .archive a:focus-visible, .archive select:focus-visible {
+    outline: 2px solid var(--teal); outline-offset: 3px;
+}
+.archive-snapshot { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
+.archive-snapshot > div {
+    min-width: 0; background: #202f33; padding: .5rem .62rem;
+    border-radius: .45rem; border: 1px solid #385253;
+}
+.archive-snapshot span, .archive-chart-label { color: var(--muted); font-size: .77rem; }
+.archive-snapshot strong {
+    display: block; font-size: clamp(.94rem, 2vw, 1.32rem); font-variant-numeric: tabular-nums;
+}
+.archive-chart-label { margin-top: .8rem; }
+.archive-history {
+    list-style: none; margin: .2rem 0 0; padding: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: .28rem;
+}
+.archive-history li { display: grid; gap: .2rem; justify-items: center; font-size: .7rem; color: var(--muted); }
+.history-track { display: flex; align-items: flex-end; height: 2.8rem; width: min(68%, 2.15rem); }
+.history-track i {
+    display: block; width: 100%; border-radius: .2rem .2rem 0 0; background: #75b9ae;
+    transform-origin: bottom; animation: archive-revenue-rise .36s cubic-bezier(.18,.7,.24,1) both;
+}
+@keyframes archive-revenue-rise { from { transform: scaleY(.06); } to { transform: scaleY(1); } }
+.archive-history li:last-child i { background: #a6e6d5; }
+.archive-metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
+.archive-metrics button { cursor: pointer; font-size: .8rem; }
+.archive-metrics button[aria-pressed="true"] { background: #a4e8da; color: #172b28; border-color: #a4e8da; }
+.archive-bars { display: grid; gap: .7rem; }
+.archive-bars [data-bar] > div:first-child {
+    display: flex; justify-content: space-between; gap: .7rem; font-size: .88rem; margin: 0 0 .25rem;
+}
+.archive-track { height: .55rem; background: #354747; border-radius: 1rem; overflow: hidden; }
+.archive-track i { display: block; height: 100%; width: 0; background: #86daca; border-radius: inherit; transition: width .47s ease; }
+.archive-bars [data-bar="MSFT"] i { background: #a4b7ce; }
+.archive-readout .archive-context { margin-top: .9rem; }
+.archive-question {
+    cursor: pointer; margin-top: 1rem; width: 100%; text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: .55rem;
+}
+.archive-question:hover { border-color: var(--teal); }
+.archive-answer {
+    margin-top: .6rem; padding: .65rem .75rem; border-left: 2px solid #7fcaba; background: #26393a;
+    border-radius: .2rem .45rem .45rem .2rem;
+}
+.archive-answer a { display: inline-block; margin-top: .4rem; }
+.archive-links { margin-top: .85rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .85rem; }
+.archive-cta, .archive-source { color: var(--teal); font-size: .84rem; text-underline-offset: .22em; }
+.archive-cta {
+    display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+    padding: .4rem .62rem; border: 1px solid #668e86; border-radius: .45rem; text-decoration: none;
+}
+.archive-cta:hover { color: #e4fff9; background: #2b4945; }
+@container (max-width: 43rem) {
+    .archive-layout { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+    .archive-scene { min-height: 17rem; }
+    .archive-model { width: min(96%, 25rem); height: 15.5rem; }
+    .archive-readout { min-height: 0; }
+}
+@container (max-width: 25rem) {
+    .archive-model { transform: rotateX(calc(6deg + var(--pitch))) rotateY(calc(-7deg + var(--yaw))); }
+    .archive-scene { min-height: 14rem; }
+    .archive-model { height: 13rem; }
+    .archive-folder { height: 8rem; }
+    .tray-back { height: 8rem; }
+    .tray-side { height: 6.5rem; }
+    .tray-front { height: 3rem; }
+    .folder-mark { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .archive-model, .archive-folder, .archive-track i { transition: none; }
+    .history-track i { animation: none; }
+    .archive[data-entry="waiting"] .archive-model { transform: rotateX(8deg) rotateY(-13deg); }
+}
+"""
+
+ARCHIVE_JS = NEBULA_RENDERER_JS + r"""
+function mountArchiveOrbits(scene, motion) {
+    const far = scene.querySelector(".archive-orbit-far");
+    const near = scene.querySelector(".archive-orbit-near");
+    const backInk = far?.getContext("2d");
+    const frontInk = near?.getContext("2d");
+    if (!backInk || !frontInk) return;
+
+    const circle = Math.PI * 2;
+    const rings = [
+        {width: .42, height: .28, tilt: -.25, duration: 13500, direction: 1, count: 7},
+        {width: .44, height: .36, tilt: .19, duration: 17500, direction: -1, count: 8},
+    ];
+    const randomInt = limit => Math.floor(Math.random() * limit);
+    for (const ring of rings) {
+        ring.labels = Array.from({length: ring.count}, (_, index) => ({
+            offset: (index + .2 + Math.random() * .32) / ring.count,
+            lap: -1, number: 0,
+        }));
+    }
+
+    let width = 0;
+    let height = 0;
+    let visible = typeof IntersectionObserver !== "function";
+    let frame = 0;
+    let elapsed = 0;
+    let lastPaint = null;
+
+    function refreshLabel(label, lap) {
+        if (label.lap === lap) return;
+        // Pick a different number each time this label passes its starting point.
+        const pick = 1 + randomInt(label.number ? 98 : 99);
+        label.number = label.number && pick >= label.number ? pick + 1 : pick;
+        label.text = (randomInt(3) === 0 ? "$" : "") + label.number;
+        label.color = randomInt(2) === 0 ? "#94edaf" : "#ffa0a7";
+        label.lap = lap;
+    }
+
+    function draw() {
+        backInk.clearRect(0, 0, width, height);
+        frontInk.clearRect(0, 0, width, height);
+        const centerX = width / 2;
+        const centerY = height * .53;
+        const fontSize = Math.min(15, Math.max(10, width * .034));
+        for (const ring of rings) {
+            const radiusX = width * ring.width;
+            const radiusY = height * ring.height;
+            backInk.strokeStyle = "#86cbbe32";
+            backInk.lineWidth = 1;
+            backInk.beginPath();
+            backInk.ellipse(centerX, centerY, radiusX, radiusY, ring.tilt, 0, circle);
+            backInk.stroke();
+
+            const tiltCos = Math.cos(ring.tilt);
+            const tiltSin = Math.sin(ring.tilt);
+            for (const label of ring.labels) {
+                const turns = label.offset + elapsed / ring.duration;
+                const lap = Math.floor(turns);
+                refreshLabel(label, lap);
+                const phase = circle * (turns - lap) * ring.direction;
+                const depth = Math.sin(phase);
+                const x = radiusX * Math.cos(phase);
+                const y = radiusY * depth;
+                const ink = depth >= 0 ? frontInk : backInk;
+                const screenX = centerX + x * tiltCos - y * tiltSin;
+                const screenY = centerY + x * tiltSin + y * tiltCos;
+                ink.globalAlpha = .76 + depth * .20;
+                ink.font = "650 " + fontSize + "px ui-monospace, monospace";
+                ink.textAlign = "center";
+                ink.textBaseline = "middle";
+                ink.fillStyle = label.color;
+                ink.fillText(label.text, screenX, screenY);
+            }
+        }
+        backInk.globalAlpha = 1;
+        frontInk.globalAlpha = 1;
+    }
+
+    function paint(time) {
+        frame = 0;
+        if (!visible || document.hidden || motion.matches || !width || !height) return;
+        if (lastPaint === null || time - lastPaint >= 32) {
+            if (lastPaint !== null) elapsed += Math.min(80, time - lastPaint);
+            lastPaint = time;
+            draw();
+        }
+        frame = requestAnimationFrame(paint);
+    }
+
+    function updatePlayback() {
+        if (!visible || document.hidden || motion.matches || !width || !height) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            lastPaint = null;
+            if (visible && !document.hidden && motion.matches && width && height) draw();
+        } else if (!frame) {
+            draw();
+            frame = requestAnimationFrame(paint);
+        }
+    }
+
+    function resize() {
+        ({width, height} = scene.getBoundingClientRect());
+        const dpi = Math.min(window.devicePixelRatio || 1, 1.5);
+        for (const [canvas, ink] of [[far, backInk], [near, frontInk]]) {
+            canvas.width = Math.round(width * dpi);
+            canvas.height = Math.round(height * dpi);
+            ink.setTransform(dpi, 0, 0, dpi, 0, 0);
+        }
+        if (frame) draw();
+        updatePlayback();
+    }
+
+    const viewObserver = typeof IntersectionObserver === "function"
+        ? new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            updatePlayback();
+        })
+        : null;
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(scene);
+    viewObserver?.observe(scene);
+    motion.addEventListener("change", updatePlayback);
+    document.addEventListener("visibilitychange", updatePlayback);
+    resize();
+    return () => {
+        viewObserver?.disconnect();
+        resizeObserver.disconnect();
+        cancelAnimationFrame(frame);
+        motion.removeEventListener("change", updatePlayback);
+        document.removeEventListener("visibilitychange", updatePlayback);
+    };
+}
+
+export default function ({ parentElement, data }) {
+    const archive = parentElement.querySelector(".archive");
+    if (!archive || !data) return;
+
+    const scene = archive.querySelector(".archive-scene");
+    const folders = Array.from(archive.querySelectorAll("[data-folder]"));
+    const panes = Array.from(archive.querySelectorAll("[data-pane]"));
+    const metrics = Array.from(archive.querySelectorAll("[data-metric]"));
+    const company = archive.querySelector(".archive-company");
+    const history = archive.querySelector(".archive-history");
+    const question = archive.querySelector(".archive-question");
+    const answer = archive.querySelector(".archive-answer");
+    const backdrop = archive.querySelector(".archive-stars");
+    const stopNebula = mountNebula({canvas: backdrop.querySelector("canvas"), layer: backdrop, surface: archive});
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stopOrbits = mountArchiveOrbits(scene, motion);
+    const controls = new AbortController();
+    const on = (element, event, callback) => {
+        element.addEventListener(event, callback, {signal: controls.signal});
+    };
+    const currency = value => "$" + (value / 1e9).toFixed(1) + "B";
+    const margin = value => value.toFixed(1) + "%";
+    const percent = value => (value * 100).toFixed(1) + "%";
+    const formatYear = date => date.slice(0, 4);
+
+    function renderSnapshot() {
+        const years = data[company.value].years;
+        const latest = years.at(-1);
+        archive.querySelector('[data-value="revenue"]').textContent = currency(latest.revenue);
+        archive.querySelector('[data-value="cash"]').textContent = currency(latest.cash);
+        const source = archive.querySelector('[data-source="find"]');
+        source.href = latest.source;
+        source.textContent = "SEC filing · FY ended " + latest.end;
+        const ceiling = Math.max(...years.map(year => year.revenue));
+        history.replaceChildren(...years.map(year => {
+            const item = document.createElement("li");
+            item.title = "FY ended " + year.end + " · " + currency(year.revenue);
+            item.setAttribute("aria-label", item.title);
+            const track = document.createElement("span");
+            track.className = "history-track";
+            track.setAttribute("aria-hidden", "true");
+            const bar = document.createElement("i");
+            bar.style.height = (100 * year.revenue / ceiling) + "%";
+            track.appendChild(bar);
+            const label = document.createElement("span");
+            label.textContent = formatYear(year.end);
+            item.append(track, label);
+            return item;
+        }));
+    }
+
+    function renderComparison(metric) {
+        archive.dataset.metric = metric;
+        const ratio = metric === "margin";
+        const latest = Object.values(data).map(item => item.years.at(-1));
+        const ceiling = Math.max(...latest.map(year => year[metric]));
+        for (const [ticker, item] of Object.entries(data)) {
+            const year = item.years.at(-1);
+            const row = archive.querySelector('[data-bar="' + ticker + '"]');
+            row.querySelector("strong").textContent = ratio ? margin(year.margin) : currency(year.revenue);
+            row.querySelector("i").style.width = (100 * year[metric] / ceiling) + "%";
+        }
+        for (const button of metrics) {
+            button.setAttribute("aria-pressed", String(button.dataset.metric === metric));
+        }
+        const [apple, microsoft] = latest;
+        const compare = ratio
+            ? "Apple converted " + margin(apple.margin) + " of revenue to free cash flow, versus " + margin(microsoft.margin) + " for Microsoft."
+            : "Apple reported " + currency(apple.revenue - microsoft.revenue) + " more annual revenue than Microsoft.";
+        archive.querySelector(".archive-context").textContent = compare +
+            " Fiscal years ended " + apple.end + " and " + microsoft.end + ", respectively.";
+    }
+
+    function renderAnswer() {
+        const [prior, current] = data.MSFT.years.slice(-2);
+        const change = current.cash / prior.cash - 1;
+        const direction = change < 0 ? "fell" : "rose";
+        answer.querySelector("p").textContent =
+            "Microsoft’s calculated free cash flow " + direction + " " + percent(Math.abs(change)) +
+            ", from " + currency(prior.cash) + " to " + currency(current.cash) +
+            ", in the fiscal year ended " + current.end + ".";
+        answer.querySelector("a").href = current.source;
+    }
+
+    function selectFolder(folder) {
+        archive.dataset.folder = folder;
+        for (const button of folders) {
+            button.setAttribute("aria-pressed", String(button.dataset.folder === folder));
+        }
+        for (const pane of panes) pane.hidden = pane.dataset.pane !== folder;
+        if (folder === "compare") renderComparison(archive.dataset.metric || "revenue");
+    }
+
+    on(company, "change", renderSnapshot);
+    for (const button of folders) on(button, "click", () => selectFolder(button.dataset.folder));
+    for (const button of metrics) on(button, "click", () => renderComparison(button.dataset.metric));
+    on(question, "click", () => {
+        answer.hidden = !answer.hidden;
+        question.setAttribute("aria-expanded", String(!answer.hidden));
+    });
+    const resetTilt = () => {
+        scene.style.setProperty("--yaw", "0deg");
+        scene.style.setProperty("--pitch", "0deg");
+    };
+    on(scene, "pointermove", event => {
+        if (motion.matches || event.pointerType === "touch") return;
+        const rect = scene.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = (event.clientX - rect.left) / rect.width - .5;
+        const y = (event.clientY - rect.top) / rect.height - .5;
+        scene.style.setProperty("--yaw", (x * 12) + "deg");
+        scene.style.setProperty("--pitch", (-y * 8) + "deg");
+    });
+    on(scene, "pointerleave", resetTilt);
+    on(scene, "pointercancel", resetTilt);
+    on(motion, "change", resetTilt);
+
+    let observer;
+    if (!archive.dataset.entry && !motion.matches && typeof IntersectionObserver === "function") {
+        archive.dataset.entry = "waiting";
+        observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                archive.dataset.entry = "ready";
+                observer.disconnect();
+            }
+        }, {threshold: .16});
+        observer.observe(scene);
+    }
+    renderSnapshot();
+    renderComparison(archive.dataset.metric || "revenue");
+    renderAnswer();
+    selectFolder(archive.dataset.folder || "find");
+    return () => {
+        if (archive.dataset.entry === "waiting") delete archive.dataset.entry;
+        observer?.disconnect();
+        stopNebula?.();
+        stopOrbits?.();
+        controls.abort();
+        resetTilt();
+    };
+}
+"""
+
+
+@st.cache_resource
+def filing_archive_component():
+    return st.components.v2.component(
+        "bullbearbrief_filing_archive", html=ARCHIVE_HTML, css=ARCHIVE_CSS, js=ARCHIVE_JS,
+    )
+
+
 def show_home():
     st.html(LANDING_STYLE)
     with st.container(key="orbital_hero"):
@@ -2302,29 +3100,7 @@ def show_home():
                 if st.button(ASSISTANT, icon=ASSISTANT_ICON, key="home_assistant"):
                     st.switch_page(assistant_page)
 
-    st.html("""
-    <section class="bbb-features-heading">
-      <h2>From filing to financial snapshot</h2>
-      <p>Look up a company, put its financials in context, and open the original SEC annual report when you want the full picture.</p>
-    </section>
-    """)
-    features = (
-        ("file", 2, "Find a Company", "Look up annual financials by name or ticker.",
-         "See revenue, operating income, operating margin, and net income. The fiscal year-end date and original SEC filing are shown with the figures."),
-        ("bars", 3, "Compare Companies", "Compare up to four companies side by side.",
-         "Switch between metrics on the animated chart, highlight a company, and check the exact figures and fiscal year-end dates beneath it."),
-        ("chat", 2, "AI Assistant", "Ask questions about a company’s annual metrics.",
-         "Select a company, ask about a metric, then follow up about the prior year. Supported answers link to the SEC filing they draw from."),
-    )
-    for column, (graphic, shapes, title, summary, detail) in zip(st.columns(3, gap="small"), features):
-        with column:
-            st.html(
-                f'<article class="bbb-feature" tabindex="0">'
-                f'<div class="bbb-feature-art bbb-{graphic}" aria-hidden="true">'
-                + "<span></span>" * shapes
-                + f'</div><h3>{title}</h3><p>{summary}</p>'
-                + f'<div class="bbb-feature-details"><div><p>{detail}</p></div></div></article>'
-            )
+    filing_archive_component()(data=ARCHIVE_SAMPLES, key="home_filing_archive")
 
 
 def show_overview():
