@@ -1,4 +1,4 @@
-"""BullBearBrief: explore and compare financial data from SEC filings."""
+"""FiscIQ: explore and compare financial data from SEC filings."""
 
 import csv
 import json
@@ -23,6 +23,7 @@ import streamlit as st
 from company_search import load_index, search_companies
 from sec_financials import METRIC_TAGS, extract_financials, fetch_financials, latest_annual, metric_values, sec_json
 
+APP_NAME = "FiscIQ"
 DATA_DIR = Path(__file__).resolve().parent / "data"
 SECTION_NAMES = {"mda": "Item 7, MD&A", "risk_factors": "Item 1A, Risk Factors"}
 USD_BILLION = 1e9
@@ -83,7 +84,7 @@ def show_site_masthead(home, pages):
     with st.container(key="site_masthead"):
         brand, nav, _ = st.columns((1, 3, 1), gap="small", vertical_alignment="center")
         with brand, st.container(key="site_brand"):
-            st.page_link(home, label="BullBearBrief", help="Go to the home page")
+            st.page_link(home, label=APP_NAME, help="Go to the home page")
         with nav:
             with st.container(key="center_navigation", horizontal=True, horizontal_alignment="center", gap="small"):
                 for destination in pages:
@@ -215,7 +216,7 @@ LANDING_STYLE = """
 
 LANDING_COPY = """
 <div class="bbb-orbital-copy">
-    <h1>BullBear<span>Brief</span></h1>
+    <h1>Fisc<span>IQ</span></h1>
     <p>Find annual financials in SEC filings and compare companies side by side.</p>
 </div>
 """
@@ -2453,12 +2454,12 @@ ARCHIVE_SAMPLES = {'AAPL': {'years': [{'end': '2022-09-24',
                      'margin': 20.1866,
                      'source': 'https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm'}]}}
 
-ARCHIVE_HTML = """
-<section class="archive" aria-label="BullBearBrief filing archive">
+ARCHIVE_HTML = f"""
+<section class="archive" aria-label="{APP_NAME} filing archive">
   <div class="archive-stars" aria-hidden="true"><canvas></canvas></div>
   <header class="archive-heading">
     <h2>Explore the filing archive</h2>
-    <p>Open a folder to see how BullBearBrief turns SEC filings into company financials, comparisons, and answers.</p>
+    <p>Open a folder to see how {APP_NAME} turns SEC filings into company financials, comparisons, and answers.</p>
   </header>
   <div class="archive-layout">
     <div class="archive-scene">
@@ -3115,13 +3116,13 @@ def show_overview():
     show_company(ticker)
 
 
-st.set_page_config(page_title="BullBearBrief", layout="wide")
-home_page = st.Page(show_home, title="Home", default=True, icon=HOME_ICON)
+home_page = st.Page(show_home, title=APP_NAME, default=True, icon=HOME_ICON)
 search_page = st.Page(show_search, title=SEARCH, url_path="find", icon=SEARCH_ICON)
 compare_page = st.Page(show_comparison, title=COMPARE, url_path="compare", icon=COMPARE_ICON)
 assistant_page = st.Page(show_assistant, title=ASSISTANT, url_path="assistant", icon=ASSISTANT_ICON)
 overview_page = st.Page(show_overview, title=OVERVIEW, url_path="overview", visibility="hidden")
 page = st.navigation([home_page, search_page, compare_page, assistant_page, overview_page], position="hidden")
+st.set_page_config(page_title=f"{page.title} | {APP_NAME}" if page.url_path else APP_NAME, layout="wide")
 
 if page.url_path:
     show_site_masthead(home_page, (search_page, compare_page, assistant_page))
