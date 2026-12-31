@@ -1,4 +1,4 @@
-# FilingLens
+# FiscIQ
 
 **[Open the live app](https://filinglens-zrbdaej3raxcrk5j89n4f3.streamlit.app/)**
 
