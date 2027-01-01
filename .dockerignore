@@ -1,0 +1,8 @@
+.git
+.venv
+.vercel
+**/__pycache__
+**/.env*
+**/secrets.toml
+**/*.zip
+app_*_preview.py
